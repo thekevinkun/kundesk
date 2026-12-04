@@ -24,6 +24,7 @@ export function createLiveOverviewSnapshot(
     },
     bot: input.bot,
     knowledgeHealth: input.knowledgeHealth,
+    setup: input.setup,
     // requireOrg() guarantees the organization exists in normal operation. Keep
     // this safe fallback so a partially provisioned tenant never breaks /dashboard.
     organization: input.organization ?? {

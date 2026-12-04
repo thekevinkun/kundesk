@@ -17,6 +17,7 @@ describe("createLiveOverviewSnapshot", () => {
         bot: null,
         organization: null,
         knowledgeHealth: { failedDocumentCount: 0, staleEntryCount: 0 },
+        setup: { profileHasContent: false },
       }),
     ).toEqual({
       stats: {
@@ -41,6 +42,7 @@ describe("createLiveOverviewSnapshot", () => {
         subscriptionStatus: "free",
       },
       knowledgeHealth: { failedDocumentCount: 0, staleEntryCount: 0 },
+      setup: { profileHasContent: false },
     });
   });
 
@@ -64,10 +66,12 @@ describe("createLiveOverviewSnapshot", () => {
         subscriptionStatus: "past_due",
       },
       knowledgeHealth: { failedDocumentCount: 2, staleEntryCount: 5 },
+      setup: { profileHasContent: true },
     });
 
     expect(snapshot.organization.subscriptionStatus).toBe("past_due");
     expect(snapshot.stats.totalConversationCount).toBe(12);
+    expect(snapshot.setup).toEqual({ profileHasContent: true });
     expect(snapshot.knowledgeHealth).toEqual({
       failedDocumentCount: 2,
       staleEntryCount: 5,

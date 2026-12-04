@@ -14,6 +14,7 @@ import {
   knowledgeSections,
   knowledgeEntries,
   notifications,
+  businessProfiles,
 } from "@/lib/db/schema";
 import { getOwnerDayBounds } from "@/lib/timezone";
 import { getOrgMemberFirstName } from "@/lib/clerk/org-member-name";
@@ -21,6 +22,7 @@ import { createLiveOverviewSnapshot } from "@/lib/dashboard/live-overview";
 import { toDateSafe } from "@/helpers/format";
 import { QUEUE_FETCH_LIMIT } from "@/helpers/conversation-queue";
 import { splitAttention } from "@/helpers/conversation-attention";
+import { hasProfileContent } from "@/helpers/start-checklist";
 import type { SubscriptionStatus } from "@/types/billing";
 import type { HandoffStatus, DeliveryChannel } from "@/types/chat";
 import type {
@@ -1039,6 +1041,28 @@ export async function getKnowledgeHealthCounts(
   };
 }
 
+// ── Whether the owner has filled in the business profile — one primary-key read ──
+// Feeds the "Mulai dengan KUN" checklist; the content rule lives in helpers/start-checklist.ts
+export async function getProfileSetupState(
+  orgId: string,
+): Promise<LiveOverviewSnapshot["setup"]> {
+  const [row] = await db
+    .select({
+      about: businessProfiles.about,
+      address: businessProfiles.address,
+      contacts: businessProfiles.contacts,
+      hours: businessProfiles.hours,
+      paymentMethods: businessProfiles.paymentMethods,
+    })
+    .from(businessProfiles)
+    // Tenant isolation — the profile is keyed by the org
+    .where(eq(businessProfiles.orgId, orgId))
+    .limit(1);
+
+  // No row at all means nothing was ever saved
+  return { profileHasContent: row ? hasProfileContent(row) : false };
+}
+
 // ── Live overview snapshot — shared server seed and protected client refetch ──
 // Each source remains its established tenant-scoped query; this only provides one
 // stable contract for the redesigned overview.
@@ -1058,6 +1082,7 @@ export async function getLiveOverviewSnapshot(
     bot,
     organization,
     knowledgeHealth,
+    setup,
   ] = await Promise.all([
     getTotalMessages(orgId),
     getCustomerMessagesToday(orgId, timezone),
@@ -1070,6 +1095,7 @@ export async function getLiveOverviewSnapshot(
     getBotStatus(orgId),
     getOrgData(orgId),
     getKnowledgeHealthCounts(orgId),
+    getProfileSetupState(orgId),
   ]);
 
   return createLiveOverviewSnapshot({
@@ -1084,6 +1110,7 @@ export async function getLiveOverviewSnapshot(
     bot,
     organization,
     knowledgeHealth,
+    setup,
   });
 }
 

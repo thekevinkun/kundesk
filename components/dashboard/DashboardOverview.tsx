@@ -2,14 +2,20 @@
 
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { QuotaCard, HealthCard, PriorityPanel } from "@/components/dashboard";
+import {
+  QuotaCard,
+  HealthCard,
+  PriorityPanel,
+  StartChecklist,
+  ShareKunCard,
+} from "@/components/dashboard";
 import { useConversationStore } from "@/stores/conversation-store";
 import { staggerContainer, staggerItem } from "@/lib/animations";
 import { getLiveOverviewSnapshotAction } from "@/lib/actions/dashboard";
+import { deriveStartChecklist } from "@/helpers/start-checklist";
 import { deriveDashboardPriorities } from "@/helpers/dashboard-priorities";
 import type { ConversationRow as ConversationRowType } from "@/types/api";
 import type {
@@ -128,6 +134,16 @@ const DashboardOverview = ({
     staleEntryCount: overview.knowledgeHealth.staleEntryCount,
   });
 
+  // Setup guidance for admins of a not-yet-ready organization — everything it needs is already loaded
+  const startChecklist = deriveStartChecklist({
+    isAdmin,
+    slug: overview.organization.slug,
+    botActive: bot?.isActive ?? false,
+    profileHasContent: overview.setup.profileHasContent,
+    totalChunks: bot?.totalChunks ?? 0,
+    totalConversationCount: overview.stats.totalConversationCount,
+  });
+
   return (
     <div className="mx-auto max-w-[1440px] space-y-5">
       <header className="card-base p-5 sm:p-6">
@@ -215,6 +231,14 @@ const DashboardOverview = ({
         </motion.section>
       </header>
 
+      {startChecklist.visible && (
+        <StartChecklist
+          steps={startChecklist.steps}
+          doneCount={startChecklist.doneCount}
+          nextStepId={startChecklist.nextStepId}
+        />
+      )}
+
       <div className="grid gap-5 xl:grid-cols-[270px_minmax(0,1fr)_250px] xl:items-start">
         <section className="order-3 min-w-0 space-y-4 xl:order-1">
           <div className="xl:h-[584px]">
@@ -266,89 +290,13 @@ const DashboardOverview = ({
         </aside>
       </div>
 
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <div>
-            <h2 className="text-[18px] font-bold tracking-[-0.03em] text-(--color-text-900)">
-              Stasiun Operasional
-            </h2>
-            <p className="mt-0.5 text-[11.5px] text-(--color-text-400)">
-              Pintasan ke area kerja yang memakai status nyata.
-            </p>
-          </div>
-          <Link
-            href="/dashboard/team"
-            className="text-[11px] font-semibold text-(--color-brand) hover:underline"
-          >
-            Kelola tim →
-          </Link>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Link
-            href="/dashboard/chatbot"
-            className="card-base card-hover block p-4"
-          >
-            <p className="text-[11px] font-bold text-(--color-text-900)">
-              KUN AI
-            </p>
-            <p className="mt-1 text-[11px] text-(--color-text-500)">
-              {bot?.isActive ? "Autopilot aktif" : "Autopilot nonaktif"}
-            </p>
-          </Link>
-          <Link
-            href="/dashboard/conversations"
-            className="card-base card-hover block p-4"
-          >
-            <p className="text-[11px] font-bold text-(--color-text-900)">
-              Antrean
-            </p>
-            <p className="mt-1 text-[11px] text-(--color-text-500)">
-              {overview.queue.activeConversationCount} aktif ·{" "}
-              {overview.queue.pendingHandoffCount} tertunda
-            </p>
-          </Link>
-          <Link
-            href="/dashboard/team"
-            className="card-base card-hover block p-4"
-          >
-            <p className="text-[11px] font-bold text-(--color-text-900)">Tim</p>
-            <p className="mt-1 text-[11px] text-(--color-text-500)">
-              Kelola anggota dan peran
-            </p>
-          </Link>
-          <Link
-            href="/dashboard/knowledge"
-            className="card-base card-hover block p-4"
-          >
-            <p className="text-[11px] font-bold text-(--color-text-900)">
-              Knowledge
-            </p>
-            <p className="mt-1 text-[11px] text-(--color-text-500)">
-              {bot
-                ? `${bot.totalChunks.toLocaleString("id-ID")} chunks tersedia`
-                : "Belum ada knowledge"}
-            </p>
-          </Link>
-        </div>
-      </section>
-
-      <Link
-        href="/dashboard/analytics"
-        className="flex items-center justify-between rounded-[14px] border border-(--color-border) bg-(--color-bg-card) px-5 py-4 transition-colors hover:border-(--color-brand-mid) hover:bg-(--color-brand-light) focus:outline-none focus:ring-2 focus:ring-(--color-brand)"
-      >
-        <div>
-          <p className="text-[13px] font-bold text-(--color-text-900)">
-            Butuh analisis lebih dalam?
-          </p>
-          <p className="mt-0.5 text-[11.5px] text-(--color-text-500)">
-            Tren, pertanyaan teratas, kanal, dan insight handoff ada di
-            Analytics.
-          </p>
-        </div>
-        <span className="shrink-0 text-[12px] font-semibold text-(--color-brand)">
-          Buka Analytics →
-        </span>
-      </Link>
+      <ShareKunCard
+        slug={overview.organization.slug}
+        botActive={bot?.isActive ?? false}
+        accentColor={bot?.accentColor ?? "#069494"}
+        plan={overview.organization.plan}
+        isAdmin={isAdmin}
+      />
     </div>
   );
 };

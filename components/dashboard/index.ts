@@ -21,4 +21,6 @@ export { default as QueueRowItem } from "./QueueRowItem";
 export { default as QuotaCard } from "./QuotaCard";
 export { default as HealthCard } from "./HealthCard";
 export { default as PriorityPanel } from "./PriorityPanel";
+export { default as StartChecklist } from "./StartChecklist";
+export { default as ShareKunCard } from "./ShareKunCard";
 export { default as KnowledgeRailRow } from "./KnowledgeRailRow";

@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { fadeUp } from "@/lib/animations";
 import { PLAN_LIMITS, type PlanName } from "@/types/billing";
+import { buildChatUrl, buildEmbedSnippet } from "@/helpers/share-links";
 
 interface WidgetPageProps {
   data: {
@@ -46,16 +47,12 @@ const WidgetPage = ({ data }: WidgetPageProps) => {
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://localhost:3000";
-  const chatUrl = `${appUrl}/chat/${data.orgSlug}`;
+
+  // Same builders the dashboard "Bagikan KUN" card uses, so the two can never drift apart
+  const chatUrl = buildChatUrl(appUrl, data.orgSlug);
 
   // Script loads widget.js with org + color as query params
-  // data-* attributes shown for readability but actual values passed via src params
-  const embedCode = `
-    <script
-      src="${appUrl}/api/widget?org=${data.orgSlug}&color=${encodeURIComponent(data.accentColor)}"
-      async>
-    </script>
-  `;
+  const embedCode = buildEmbedSnippet(appUrl, data.orgSlug, data.accentColor);
 
   // Real plan check — replaces the previously decorative "Starter & Pro" badge,
   // which displayed on every plan but never actually restricted anything

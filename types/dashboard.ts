@@ -37,6 +37,11 @@ export interface LiveOverviewSnapshot {
     // Entries whose latest change has not reached KUN yet
     staleEntryCount: number;
   };
+  // Facts the "Mulai dengan KUN" checklist needs beyond what the snapshot already holds
+  setup: {
+    // Whether the business profile has any content at all
+    profileHasContent: boolean;
+  };
 }
 
 export interface LiveOverviewSnapshotInput {
@@ -52,6 +57,7 @@ export interface LiveOverviewSnapshotInput {
   bot: LiveOverviewSnapshot["bot"];
   organization: LiveOverviewSnapshot["organization"] | null;
   knowledgeHealth: LiveOverviewSnapshot["knowledgeHealth"];
+  setup: LiveOverviewSnapshot["setup"];
 }
 
 export interface DashboardChartData {
@@ -168,4 +174,38 @@ export interface PriorityResult {
 export interface DocumentPreviewTarget {
   id: number;
   name: string;
+}
+
+// ── Mulai dengan KUN (setup checklist) ──
+export type StartChecklistStepId = "profile" | "knowledge" | "try";
+
+export interface StartChecklistStep {
+  id: StartChecklistStepId;
+  title: string;
+  detail: string;
+  // Where the owner does it
+  href: string;
+  // True only for the customer chat page, which should not replace the dashboard tab
+  opensNewTab: boolean;
+  done: boolean;
+}
+
+// Everything the rule needs — all of it is already known on the dashboard
+export interface StartChecklistInput {
+  // Only admins can edit knowledge, so only admins see the checklist
+  isAdmin: boolean;
+  slug: string;
+  botActive: boolean;
+  profileHasContent: boolean;
+  totalChunks: number;
+  totalConversationCount: number;
+}
+
+export interface StartChecklistState {
+  // False for members and once every step is done
+  visible: boolean;
+  steps: StartChecklistStep[];
+  doneCount: number;
+  // First step still open — the card highlights it
+  nextStepId: StartChecklistStepId | null;
 }
