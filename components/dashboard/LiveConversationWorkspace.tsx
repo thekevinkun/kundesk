@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import { useReducedMotion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
+import { LiveTranscript } from "@/components/dashboard";
 import {
   AdminAvatar,
   CustomerAvatar,
@@ -35,10 +36,6 @@ interface LiveConversationWorkspaceProps {
   // Pending handoffs across the whole org — the live conversation is only one of them
   pendingHandoffCount: number;
 }
-
-const roleLabel = (
-  role: LiveConversationPreview["messages"][number]["role"],
-) => (role === "user" ? "Pelanggan" : role === "assistant" ? "KUN" : "Admin");
 
 const LiveConversationWorkspace = ({
   orgId,
@@ -252,62 +249,14 @@ const LiveConversationWorkspace = ({
         </div>
       </div>
 
-      <div className="border-t border-(--color-border-sm) bg-(--color-bg-page)/55 px-5 py-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-(--color-text-400)">
-              Percakapan live terbaru
-            </p>
-            <h3 className="mt-1 text-[15px] font-bold text-(--color-text-900)">
-              {preview
-                ? `#${preview.sessionId.slice(0, 8)}`
-                : "Belum ada percakapan dalam 24 jam terakhir"}
-            </h3>
-          </div>
-          {preview && (
-            <button
-              type="button"
-              onClick={() => void openConversation()}
-              className="rounded-[8px] bg-(--color-brand) px-3 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-(--color-brand-dark) focus:outline-none focus:ring-2 focus:ring-(--color-brand)"
-            >
-              Buka →
-            </button>
-          )}
-        </div>
-
-        {preview ? (
-          <div className="mt-3 space-y-2.5">
-            {preview.messages.map((message) => {
-              const isCustomer = message.role === "user";
-              const isKun = message.role === "assistant";
-              return (
-                <div
-                  key={message.id}
-                  className={`flex ${isCustomer ? "justify-start" : "justify-end"}`}
-                >
-                  <div
-                    className={`max-w-[82%] rounded-[12px] px-3 py-2 text-[12px] leading-relaxed ${isCustomer ? "rounded-bl-[4px] border border-(--color-border-sm) bg-(--color-bg-card) text-(--color-text-700)" : isKun ? "rounded-br-[4px] bg-(--color-brand-light) text-(--color-text-700)" : "rounded-br-[4px] bg-(--color-brand) text-white"}`}
-                  >
-                    <p
-                      className={`mb-0.5 text-[9.5px] font-bold ${message.role === "human_agent" ? "text-white/75" : "text-(--color-text-400)"}`}
-                    >
-                      {roleLabel(message.role)}
-                    </p>
-                    <p className="line-clamp-3 whitespace-pre-wrap">
-                      {message.content}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="mt-2 text-[11.5px] leading-relaxed text-(--color-text-500)">
-            Saat pelanggan mulai chat, percakapan terbaru yang benar-benar aktif
-            akan tampil di sini.
-          </p>
-        )}
-      </div>
+      <LiveTranscript
+        preview={preview ?? null}
+        channelLabel={scene.channelLabel}
+        adminName={scene.adminName}
+        adminOwnership={scene.adminOwnership}
+        onOpen={() => void openConversation()}
+        reduceMotion={!animated}
+      />
     </section>
   );
 };

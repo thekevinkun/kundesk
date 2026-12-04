@@ -78,6 +78,8 @@ export interface LiveConversationPreview {
   takenOverBy: string | null;
   // First name of that staff member, resolved on the server from the org's members — null when unknown
   takenOverByName: string | null;
+  // When staff took over (ISO) — only meaningful in manual mode
+  takenOverAt: string | null;
   messages: {
     id: number;
     role: "user" | "assistant" | "human_agent";
@@ -208,4 +210,10 @@ export interface StartChecklistState {
   doneCount: number;
   // First step still open — the card highlights it
   nextStepId: StartChecklistStepId | null;
+}
+
+// What the "open conversation" button on the live transcript says and how loud it looks
+export interface LiveOpenAction {
+  label: string;
+  tone: "danger" | "brand" | "quiet";
 }

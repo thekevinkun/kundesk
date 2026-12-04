@@ -24,3 +24,4 @@ export { default as PriorityPanel } from "./PriorityPanel";
 export { default as StartChecklist } from "./StartChecklist";
 export { default as ShareKunCard } from "./ShareKunCard";
 export { default as KnowledgeRailRow } from "./KnowledgeRailRow";
+export { default as LiveTranscript } from "./LiveTranscript";

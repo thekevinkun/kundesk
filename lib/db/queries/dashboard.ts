@@ -23,6 +23,7 @@ import { toDateSafe } from "@/helpers/format";
 import { QUEUE_FETCH_LIMIT } from "@/helpers/conversation-queue";
 import { splitAttention } from "@/helpers/conversation-attention";
 import { hasProfileContent } from "@/helpers/start-checklist";
+import { LIVE_PREVIEW_MESSAGE_LIMIT } from "@/helpers/live-transcript";
 import type { SubscriptionStatus } from "@/types/billing";
 import type { HandoffStatus, DeliveryChannel } from "@/types/chat";
 import type {
@@ -531,9 +532,10 @@ export async function getLiveConversationPreview(
     delivery_channel: string;
     handoff_status: "ai" | "pending_handoff" | "human";
     taken_over_by: string | null;
+    taken_over_at: Date | null;
   }>(
     sql`
-      SELECT c.id, c.session_id, c.delivery_channel, c.handoff_status, c.taken_over_by
+      SELECT c.id, c.session_id, c.delivery_channel, c.handoff_status, c.taken_over_by, c.taken_over_at
       FROM ${conversations} c
       WHERE c.org_id = ${orgId}
         AND EXISTS (
@@ -575,10 +577,12 @@ export async function getLiveConversationPreview(
         FROM ${messages} m
         WHERE m.conversation_id = ${conversation.id}
           AND m.org_id = ${orgId}
-        ORDER BY m.created_at DESC
-        LIMIT 4
+                -- id breaks ties: a customer message and KUN's reply are saved in one transaction
+        -- and share a timestamp, so without it their order in the transcript could swap
+        ORDER BY m.created_at DESC, m.id DESC
+        LIMIT ${LIVE_PREVIEW_MESSAGE_LIMIT}
       ) latest_messages
-      ORDER BY created_at ASC
+      ORDER BY created_at ASC, id ASC
     `,
   );
 
@@ -589,6 +593,9 @@ export async function getLiveConversationPreview(
     handoffStatus: conversation.handoff_status,
     takenOverBy: conversation.taken_over_by,
     takenOverByName,
+    takenOverAt: conversation.taken_over_at
+      ? toDateSafe(conversation.taken_over_at).toISOString()
+      : null,
     messages: messageResult.rows.map((message) => ({
       id: message.id,
       role: message.role,
