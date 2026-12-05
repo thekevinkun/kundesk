@@ -15,6 +15,7 @@ import {
   getOrgData,
   getLiveOverviewSnapshot,
   getLiveConversationPreview,
+  getPinnedConversationPreview,
   getRecentKnowledgeItems,
 } from "@/lib/db/queries/dashboard";
 import { getOwnerTimezone } from "@/lib/timezone";
@@ -131,4 +132,20 @@ export async function getHourlyActivityAction(): Promise<
 
   const timezone = await getOwnerTimezone();
   return { success: true, data: await getPeakHours(orgId, timezone) };
+}
+
+const pinnedConversationIdSchema = z.number().int().positive();
+
+// The conversation a staff member pinned to the live workspace
+// Takes its own action instead of an argument on getLiveConversationPreviewAction, because that
+// one is passed straight to useQuery, which would hand it a context object as its first argument
+export async function getPinnedConversationPreviewAction(
+  rawConversationId: unknown,
+): Promise<LiveConversationPreview | null> {
+  // A bad id is "nothing to show", not an error, and costs no authentication or database work
+  const parsed = pinnedConversationIdSchema.safeParse(rawConversationId);
+  if (!parsed.success) return null;
+  // Organization from the session — never from the browser
+  const { orgId } = await requireOrg();
+  return getPinnedConversationPreview(orgId, parsed.data);
 }

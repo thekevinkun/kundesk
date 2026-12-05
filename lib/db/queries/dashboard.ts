@@ -561,6 +561,25 @@ export async function getLiveConversationPreview(
   const conversation = result.rows[0];
   if (!conversation) return null;
 
+  return buildLiveConversationPreview(orgId, conversation);
+}
+
+// The conversation row both previews start from
+type LiveConversationRow = {
+  id: number;
+  session_id: string;
+  delivery_channel: string;
+  handoff_status: "ai" | "pending_handoff" | "human";
+  taken_over_by: string | null;
+  taken_over_at: Date | null;
+};
+
+// Staff name, newest messages and takeover time of one conversation of this org
+// Shared by the "newest" preview and the pinned preview, so the two always look the same
+async function buildLiveConversationPreview(
+  orgId: string,
+  conversation: LiveConversationRow,
+): Promise<LiveConversationPreview> {
   // Name of the staff member handling a manual chat — Clerk checks they belong to THIS org; never throws
   const takenOverByName =
     conversation.handoff_status === "human" && conversation.taken_over_by
@@ -606,6 +625,38 @@ export async function getLiveConversationPreview(
       createdAt: toDateSafe(message.created_at).toISOString(),
     })),
   };
+}
+
+// ── A conversation the owner pinned to the live workspace ──
+// Same 24-hour rule as the newest preview: a conversation with no message in that window is no
+// longer "live", so it comes back as null and the dashboard lets go of the pin.
+// A missing id and another organization's id look the same: null (rule 59, no enumeration).
+export async function getPinnedConversationPreview(
+  orgId: string,
+  conversationId: number,
+): Promise<LiveConversationPreview | null> {
+  const result = await db.execute<LiveConversationRow>(
+    sql`
+      SELECT c.id, c.session_id, c.delivery_channel, c.handoff_status, c.taken_over_by, c.taken_over_at
+      FROM ${conversations} c
+      WHERE c.id = ${conversationId}
+        -- Tenant isolation: the id alone is never enough
+        AND c.org_id = ${orgId}
+        AND EXISTS (
+          SELECT 1
+          FROM ${messages} m
+          WHERE m.conversation_id = c.id
+            AND m.org_id = ${orgId}
+            AND m.created_at > NOW() - INTERVAL '24 hours'
+        )
+      LIMIT 1
+    `,
+  );
+
+  const conversation = result.rows[0];
+  if (!conversation) return null;
+
+  return buildLiveConversationPreview(orgId, conversation);
 }
 
 // ── Latest knowledge sources for the compact overview rail ──

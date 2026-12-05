@@ -38,9 +38,20 @@ interface ConversationStore {
   liveWorkspaceEvent: {
     id: number;
     type: SceneEventKind;
+    // The conversation the event belongs to — absent for organization-wide events such as quota
+    conversationId?: number | undefined;
   } | null;
-  setLiveWorkspaceEvent: (type: SceneEventKind) => void;
+  setLiveWorkspaceEvent: (
+    type: SceneEventKind,
+    conversationId?: number | undefined,
+  ) => void;
   clearLiveWorkspaceEvent: () => void;
+
+  // ── Conversation pinned to the live workspace from the queue ──
+  // null = follow the newest conversation. Kept in memory only: a reload always starts by following.
+  pinnedConversationId: number | null;
+  pinConversation: (conversationId: number) => void;
+  unpinConversation: () => void;
 }
 
 // Monotonic id for live workspace events — Date.now() collided when two events landed in the same millisecond
@@ -92,8 +103,22 @@ export const useConversationStore = create<ConversationStore>((set) => ({
     })),
 
   liveWorkspaceEvent: null,
-  setLiveWorkspaceEvent: (type) =>
+  setLiveWorkspaceEvent: (type, conversationId) =>
     // Counter id — always unique and always increasing within a session
-    set({ liveWorkspaceEvent: { id: ++liveWorkspaceEventSeq, type } }),
+    // The conversation id is stored only when given, so org-wide events keep their old shape
+    set({
+      liveWorkspaceEvent:
+        conversationId === undefined
+          ? { id: ++liveWorkspaceEventSeq, type }
+          : { id: ++liveWorkspaceEventSeq, type, conversationId },
+    }),
   clearLiveWorkspaceEvent: () => set({ liveWorkspaceEvent: null }),
+
+  // Pinned conversation — a bad id (not a positive whole number) is ignored instead of pinned
+  pinnedConversationId: null,
+  pinConversation: (conversationId) => {
+    if (!Number.isInteger(conversationId) || conversationId < 1) return;
+    set({ pinnedConversationId: conversationId });
+  },
+  unpinConversation: () => set({ pinnedConversationId: null }),
 }));

@@ -29,6 +29,8 @@ interface LiveTranscriptProps {
   adminOwnership: AdminOwnership;
   onOpen: () => void;
   reduceMotion: boolean;
+  // Pinned from the queue instead of following the newest conversation
+  isPinned: boolean;
 }
 
 const roleLabel = (
@@ -58,6 +60,7 @@ const LiveTranscript = ({
   adminOwnership,
   onOpen,
   reduceMotion,
+  isPinned,
 }: LiveTranscriptProps) => {
   const now = useMinuteNow();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -105,7 +108,7 @@ const LiveTranscript = ({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-(--color-text-400)">
-            Percakapan live terbaru
+            {isPinned ? "Percakapan disematkan" : "Percakapan live terbaru"}
           </p>
           <h3 className="mt-1 text-[15px] font-bold text-(--color-text-900)">
             {session ?? "Belum ada percakapan dalam 24 jam terakhir"}
@@ -115,6 +118,11 @@ const LiveTranscript = ({
               {channelLabel && (
                 <span className="rounded-[6px] border border-(--color-border) bg-(--color-bg-card) px-2 py-0.5 font-medium">
                   {channelLabel}
+                </span>
+              )}
+              {isPinned && (
+                <span className="rounded-[6px] border border-(--color-brand) bg-(--color-brand-light) px-2 py-0.5 font-medium text-(--color-brand)">
+                  Disematkan
                 </span>
               )}
               {lastMessage && (

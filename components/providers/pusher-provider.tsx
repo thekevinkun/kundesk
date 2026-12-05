@@ -6,6 +6,7 @@ import { useSoundNotification } from "@/hooks/use-sound-notification";
 import { useConversationStore } from "@/stores/conversation-store";
 import { useQueryClient } from "@tanstack/react-query";
 import { getKunReplyKind, getQuotaCrossing } from "@/helpers/live-scene";
+import { liveConversationKey, pickCachedPreview } from "@/helpers/live-pin";
 import type {
   LiveConversationPreview,
   LiveOverviewSnapshot,
@@ -13,6 +14,7 @@ import type {
 import type {
   TakeoverPayload,
   MessagePayload,
+  ReturnPayload,
 } from "@/hooks/use-pusher-channel";
 
 // Module-level timer — survives re-renders, one instance for the entire app session
@@ -42,11 +44,20 @@ export function PusherProvider({ orgId }: PusherProviderProps) {
   const clearLiveWorkspaceEvent = useConversationStore(
     (s) => s.clearLiveWorkspaceEvent,
   );
+  // A pin belongs to one organization — switching organizations always goes back to following the newest
+  const unpinConversation = useConversationStore((s) => s.unpinConversation);
   useEffect(() => {
     clearUnread();
     setPendingHandoff(false);
     clearLiveWorkspaceEvent();
-  }, [clearLiveWorkspaceEvent, clearUnread, setPendingHandoff, orgId]);
+    unpinConversation();
+  }, [
+    clearLiveWorkspaceEvent,
+    clearUnread,
+    setPendingHandoff,
+    unpinConversation,
+    orgId,
+  ]);
 
   // Stable refs for sound functions — avoids recreating callbacks when sound hook re-renders
   const soundRef = useRef({ playNewMessage, playHandoffAlert });
@@ -91,27 +102,39 @@ export function PusherProvider({ orgId }: PusherProviderProps) {
     });
   }, []);
 
-  const handleConversationNew = useCallback(() => {
-    soundRef.current.playNewMessage();
-    stableRef.current.setLiveWorkspaceEvent("customer-message-ai");
-    // Remember the customer leg was drawn — the next KUN reply only travels back
-    customerShownAt = Date.now();
-    void stableRef.current.queryClient.invalidateQueries({
-      queryKey: ["conversations", "recent"],
-    });
-    void stableRef.current.queryClient.invalidateQueries({
-      queryKey: ["dashboard", stableRef.current.orgId, "live-overview"],
-    });
-    invalidateLiveConversationPreview();
-  }, [invalidateLiveConversationPreview]);
+  const handleConversationNew = useCallback(
+    (payload: { conversationId: number }) => {
+      soundRef.current.playNewMessage();
+      stableRef.current.setLiveWorkspaceEvent(
+        "customer-message-ai",
+        payload.conversationId,
+      );
+      // Remember the customer leg was drawn — the next KUN reply only travels back
+      customerShownAt = Date.now();
+      void stableRef.current.queryClient.invalidateQueries({
+        queryKey: ["conversations", "recent"],
+      });
+      void stableRef.current.queryClient.invalidateQueries({
+        queryKey: ["dashboard", stableRef.current.orgId, "live-overview"],
+      });
+      invalidateLiveConversationPreview();
+    },
+    [invalidateLiveConversationPreview],
+  );
 
   const handleTakeover = useCallback(
     (payload: TakeoverPayload) => {
       if (payload.handoffStatus === "pending_handoff") {
         soundRef.current.playHandoffAlert();
-        stableRef.current.setLiveWorkspaceEvent("handoff-requested");
+        stableRef.current.setLiveWorkspaceEvent(
+          "handoff-requested",
+          payload.conversationId,
+        );
       } else if (payload.handoffStatus === "human") {
-        stableRef.current.setLiveWorkspaceEvent("takeover");
+        stableRef.current.setLiveWorkspaceEvent(
+          "takeover",
+          payload.conversationId,
+        );
       }
       void stableRef.current.queryClient.invalidateQueries({
         queryKey: ["conversations", "pending-count"],
@@ -141,15 +164,29 @@ export function PusherProvider({ orgId }: PusherProviderProps) {
         // Pending and human mode both send the customer's message toward the admin side
         stableRef.current.setLiveWorkspaceEvent(
           isHumanMode ? "customer-message-admin" : "customer-message-ai",
+          payload.conversationId,
         );
       } else if (payload.role === "human_agent") {
-        stableRef.current.setLiveWorkspaceEvent("admin-reply");
+        stableRef.current.setLiveWorkspaceEvent(
+          "admin-reply",
+          payload.conversationId,
+        );
       } else if (payload.role === "assistant") {
-        // Last known status of the live conversation, read before any refetch
-        const cached =
-          stableRef.current.queryClient.getQueryData<LiveConversationPreview | null>(
-            ["dashboard", stableRef.current.orgId, "live-conversation"],
-          );
+        // Last known status of the conversation this reply belongs to, read before any refetch
+        // The one on stage is either the newest conversation or the pinned one, so both are checked
+        const { queryClient, orgId: activeOrgId } = stableRef.current;
+        const pinnedId = useConversationStore.getState().pinnedConversationId;
+        const cached = pickCachedPreview(
+          [
+            queryClient.getQueryData<LiveConversationPreview | null>(
+              liveConversationKey(activeOrgId, pinnedId),
+            ),
+            queryClient.getQueryData<LiveConversationPreview | null>(
+              liveConversationKey(activeOrgId, null),
+            ),
+          ],
+          payload.conversationId,
+        );
         const kind = getKunReplyKind({
           customerShownRecently:
             Date.now() - customerShownAt < CUSTOMER_SHOWN_WINDOW_MS,
@@ -157,7 +194,7 @@ export function PusherProvider({ orgId }: PusherProviderProps) {
         });
         // Either way the customer leg is now accounted for
         customerShownAt = 0;
-        stableRef.current.setLiveWorkspaceEvent(kind);
+        stableRef.current.setLiveWorkspaceEvent(kind, payload.conversationId);
       }
       // Invalidate recent conversations to update last message preview and timestamp
       void stableRef.current.queryClient.invalidateQueries({
@@ -175,24 +212,30 @@ export function PusherProvider({ orgId }: PusherProviderProps) {
     [invalidateLiveConversationPreview],
   );
 
-  const handleReturn = useCallback(() => {
-    stableRef.current.setLiveWorkspaceEvent("returned");
-    void stableRef.current.queryClient.invalidateQueries({
-      queryKey: ["conversations", "pending-count"],
-    });
-    // Invalidate recent conversations to update last message preview and timestamp
-    void stableRef.current.queryClient.invalidateQueries({
-      queryKey: ["conversations", "recent"],
-    });
-    // Invalidate human unread — new customer message may change who needs attention
-    void stableRef.current.queryClient.invalidateQueries({
-      queryKey: ["conversations", "human-unread"],
-    });
-    void stableRef.current.queryClient.invalidateQueries({
-      queryKey: ["dashboard", stableRef.current.orgId, "live-overview"],
-    });
-    invalidateLiveConversationPreview();
-  }, [invalidateLiveConversationPreview]);
+  const handleReturn = useCallback(
+    (payload: ReturnPayload) => {
+      stableRef.current.setLiveWorkspaceEvent(
+        "returned",
+        payload.conversationId,
+      );
+      void stableRef.current.queryClient.invalidateQueries({
+        queryKey: ["conversations", "pending-count"],
+      });
+      // Invalidate recent conversations to update last message preview and timestamp
+      void stableRef.current.queryClient.invalidateQueries({
+        queryKey: ["conversations", "recent"],
+      });
+      // Invalidate human unread — new customer message may change who needs attention
+      void stableRef.current.queryClient.invalidateQueries({
+        queryKey: ["conversations", "human-unread"],
+      });
+      void stableRef.current.queryClient.invalidateQueries({
+        queryKey: ["dashboard", stableRef.current.orgId, "live-overview"],
+      });
+      invalidateLiveConversationPreview();
+    },
+    [invalidateLiveConversationPreview],
+  );
 
   const handleDocumentUpdated = useCallback(() => {
     void stableRef.current.queryClient.invalidateQueries({

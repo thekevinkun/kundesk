@@ -4,13 +4,14 @@
 // The store holds a single slot, so subscribing (not selecting) is what keeps back-to-back events from being lost
 
 import { useEffect, useState } from "react";
+import { useConversationStore } from "@/stores/conversation-store";
+import { shouldPlaySceneEvent } from "@/helpers/live-pin";
 import { SCENE_MOMENTS } from "@/helpers/live-scene-moments";
 import {
   EMPTY_QUEUE,
   dequeueMoment,
   enqueueMoment,
 } from "@/helpers/live-scene-queue";
-import { useConversationStore } from "@/stores/conversation-store";
 import type { SceneMoment } from "@/types/live-scene";
 
 export function useLiveSceneQueue(): SceneMoment | null {
@@ -44,6 +45,15 @@ export function useLiveSceneQueue(): SceneMoment | null {
       if (!event || event === previous.liveWorkspaceEvent) return;
       // A hidden tab would replay stale moments when the visitor comes back
       if (typeof document !== "undefined" && document.hidden) return;
+      // While a conversation is pinned, only its own events (and organization-wide ones like quota) reach the stage
+      if (
+        !shouldPlaySceneEvent(
+          event.conversationId,
+          current.pinnedConversationId,
+        )
+      ) {
+        return;
+      }
       state = enqueueMoment(
         state,
         { id: event.id, kind: event.type },

@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import { useReducedMotion } from "framer-motion";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { LiveTranscript } from "@/components/dashboard";
 import {
   AdminAvatar,
@@ -16,11 +16,14 @@ import {
 import { getAvatarLook, getStaffLook } from "@/helpers/avatar-look";
 import { deriveSceneState } from "@/helpers/live-scene";
 import { SCENE_ANCHORS } from "@/helpers/live-scene-moments";
+import { liveConversationKey } from "@/helpers/live-pin";
 import { useLiveSceneQueue } from "@/hooks/use-live-scene-queue";
 import {
   getConversationPageAction,
   getLiveConversationPreviewAction,
+  getPinnedConversationPreviewAction,
 } from "@/lib/actions/dashboard";
+import { useConversationStore } from "@/stores/conversation-store";
 import type {
   LiveConversationPreview,
   LiveOverviewSnapshot,
@@ -49,14 +52,31 @@ const LiveConversationWorkspace = ({
   const reduceMotion = useReducedMotion();
   // The real event currently playing on stage — comes from Pusher through the store, never invented
   const activeMoment = useLiveSceneQueue();
-  const { data: preview } = useQuery({
-    queryKey: ["dashboard", orgId, "live-conversation"],
-    queryFn: getLiveConversationPreviewAction,
-    initialData: initialPreview,
+  // The conversation the owner pinned from the queue — null means "follow the newest"
+  const pinnedId = useConversationStore((s) => s.pinnedConversationId);
+  const unpinConversation = useConversationStore((s) => s.unpinConversation);
+  const { data: preview, isPlaceholderData } = useQuery({
+    // The pinned key extends the newest key, so the provider's prefix invalidation refreshes both
+    queryKey: liveConversationKey(orgId, pinnedId),
+    // Wrapped on purpose: TanStack passes a context object to queryFn, and the pinned action takes an id
+    queryFn: () =>
+      pinnedId === null
+        ? getLiveConversationPreviewAction()
+        : getPinnedConversationPreviewAction(pinnedId),
+    // The server-rendered seed belongs to the newest conversation only
+    initialData: pinnedId === null ? initialPreview : undefined,
     initialDataUpdatedAt: 0,
+    // While the pinned conversation loads, keep showing the previous one instead of an empty stage
+    placeholderData: keepPreviousData,
     staleTime: 0,
     refetchOnWindowFocus: false,
   });
+  // A pinned conversation that no longer exists, or has been quiet for 24 hours, cannot stay on stage
+  useEffect(() => {
+    if (pinnedId !== null && !isPlaceholderData && preview === null) {
+      unpinConversation();
+    }
+  }, [pinnedId, isPlaceholderData, preview, unpinConversation]);
   // The logged-in user — gives the admin desk a real name
   const { user } = useUser();
   // One derived scene state — poses and labels come from tested rules, not inline ternaries
@@ -113,6 +133,7 @@ const LiveConversationWorkspace = ({
     <section
       className="card-base overflow-hidden"
       aria-labelledby="live-workspace-title"
+      aria-busy={isPlaceholderData}
     >
       <div className="flex items-start justify-between gap-3 border-b border-(--color-border-sm) px-5 py-4">
         <div>
@@ -125,6 +146,18 @@ const LiveConversationWorkspace = ({
           >
             Ruang Percakapan Live
           </h2>
+          {/* Visible way back to "newest": the same action as clicking the pinned row again */}
+          {pinnedId !== null && (
+            <button
+              type="button"
+              onClick={unpinConversation}
+              aria-label="Berhenti menyematkan dan ikuti percakapan terbaru"
+              className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-(--color-brand) bg-(--color-brand-light) px-2.5 py-1 text-[10.5px] font-semibold text-(--color-brand) hover:bg-(--color-brand)/15 focus:outline-none focus:ring-2 focus:ring-(--color-brand)"
+            >
+              <span aria-hidden="true">📌</span>
+              Disematkan · Ikuti terbaru
+            </button>
+          )}
         </div>
         <span
           className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${
@@ -249,14 +282,19 @@ const LiveConversationWorkspace = ({
         </div>
       </div>
 
-      <LiveTranscript
-        preview={preview ?? null}
-        channelLabel={scene.channelLabel}
-        adminName={scene.adminName}
-        adminOwnership={scene.adminOwnership}
-        onOpen={() => void openConversation()}
-        reduceMotion={!animated}
-      />
+      <div
+        className={`transition-opacity ${isPlaceholderData ? "opacity-60" : ""}`}
+      >
+        <LiveTranscript
+          isPinned={pinnedId !== null}
+          preview={preview ?? null}
+          channelLabel={scene.channelLabel}
+          adminName={scene.adminName}
+          adminOwnership={scene.adminOwnership}
+          onOpen={() => void openConversation()}
+          reduceMotion={!animated}
+        />
+      </div>
     </section>
   );
 };

@@ -7,6 +7,8 @@ import { useOrganization } from "@clerk/nextjs";
 import { AnimatePresence, useReducedMotion } from "framer-motion";
 import { QueueRowItem } from "@/components/dashboard";
 import { useAwaitingReplyIds } from "@/hooks/use-awaiting-reply-ids";
+import { useIsDesktopLayout } from "@/hooks/use-is-desktop-layout";
+import { useConversationStore } from "@/stores/conversation-store";
 import {
   getConversationPageAction,
   getHumanUnreadConversationIdsAction,
@@ -86,6 +88,20 @@ const RecentConversationsPanel = ({
   const reduceMotion = useReducedMotion() ?? false;
   const [now, setNow] = useState(() => Date.now());
   const [filter, setFilter] = useState<QueueFilter>("all");
+
+  // Pinning a row shows its conversation in the live workspace — desktop only
+  const isDesktop = useIsDesktopLayout();
+  const pinnedId = useConversationStore((s) => s.pinnedConversationId);
+  const pinConversation = useConversationStore((s) => s.pinConversation);
+  const unpinConversation = useConversationStore((s) => s.unpinConversation);
+  // Clicking the conversation already on stage lets go of it
+  const handlePin = useCallback(
+    (conversationId: number) => {
+      if (pinnedId === conversationId) unpinConversation();
+      else pinConversation(conversationId);
+    },
+    [pinnedId, pinConversation, unpinConversation],
+  );
 
   // Self-fetching via TanStack Query — PusherProvider invalidates this key
   // on every conversation:new, conversation:message, conversation:takeover, conversation:return
@@ -245,6 +261,9 @@ const RecentConversationsPanel = ({
                   convo={convo}
                   now={now}
                   onOpen={(id) => void handleClick(id)}
+                  canPin={isDesktop}
+                  isPinned={pinnedId === convo.id}
+                  onPin={handlePin}
                   hiddenOnMobile={index >= QUEUE_CAP_MOBILE}
                   reduceMotion={reduceMotion}
                   attention={getRowAttention(

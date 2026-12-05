@@ -45,6 +45,11 @@ interface QueueRowItemProps {
   reduceMotion: boolean;
   // New for staff, opened but unanswered, or nothing — computed by the panel
   attention: RowAttention;
+  // Desktop only: the row shows its conversation in the live workspace; phones open Percakapan instead
+  canPin: boolean;
+  // This row's conversation is the one on stage
+  isPinned: boolean;
+  onPin: (conversationId: number) => void;
 }
 
 const QueueRowItem = ({
@@ -54,6 +59,9 @@ const QueueRowItem = ({
   hiddenOnMobile,
   reduceMotion,
   attention,
+  canPin,
+  isPinned,
+  onPin,
 }: QueueRowItemProps) => {
   const isPending = convo.handoffStatus === "pending_handoff";
   // Changes whenever something visible about the row changes — drives the flash
@@ -72,17 +80,23 @@ const QueueRowItem = ({
   return (
     <motion.li
       {...rowMotion}
-      className={`border-b border-(--color-border-sm) last:border-0 ${
+      className={`relative border-b border-(--color-border-sm) last:border-0 ${
         hiddenOnMobile ? "max-xl:hidden" : ""
       }`}
     >
       <button
         type="button"
-        onClick={() => onOpen(convo.id)}
+        // Desktop: the row shows the conversation in the live workspace; phones go straight to Percakapan
+        onClick={() => (canPin ? onPin(convo.id) : onOpen(convo.id))}
+        aria-pressed={canPin ? isPinned : undefined}
         className={`group relative flex w-full gap-3 overflow-hidden px-4 py-3.5 text-left transition-colors hover:bg-(--color-bg-page) ${
           isPending ? "bg-(--color-danger-bg)/40" : ""
-        }`}
-        aria-label={`Buka percakapan ${convo.sessionId.slice(0, 8)}`}
+        } ${isPinned ? "ring-2 ring-inset ring-(--color-brand)" : ""}`}
+        aria-label={
+          canPin
+            ? `Tampilkan percakapan ${convo.sessionId.slice(0, 8)} di ruang live`
+            : `Buka percakapan ${convo.sessionId.slice(0, 8)}`
+        }
       >
         {/* Urgent stripe — pending handoffs only */}
         {isPending && (
@@ -167,6 +181,18 @@ const QueueRowItem = ({
           </div>
         </div>
       </button>
+
+      {/* Desktop only: the row itself pins, so opening the full conversation gets its own small button */}
+      {canPin && (
+        <button
+          type="button"
+          onClick={() => onOpen(convo.id)}
+          aria-label={`Buka percakapan ${convo.sessionId.slice(0, 8)} di halaman Percakapan`}
+          className="absolute bottom-2 right-3 rounded-[6px] px-1.5 py-0.5 text-[10px] font-semibold text-(--color-brand) hover:bg-(--color-brand-light) focus:outline-none focus-visible:ring-2 focus-visible:ring-(--color-brand)"
+        >
+          Buka ↗
+        </button>
+      )}
     </motion.li>
   );
 };

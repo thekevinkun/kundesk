@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   requireOrgAdmin: vi.fn(),
   getOrgData: vi.fn(),
   getPeakHours: vi.fn(),
+  getPinnedConversationPreview: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -25,6 +26,7 @@ vi.mock("@/lib/db/queries/dashboard", () => ({
   getAwaitingReplyConversationIds: mocks.getAwaitingReplyConversationIds,
   markConversationRead: mocks.markConversationRead,
   getOrgData: mocks.getOrgData,
+  getPinnedConversationPreview: mocks.getPinnedConversationPreview,
 }));
 // The hourly numbers come from the Analytics query file — mocked so no real database loads
 vi.mock("@/lib/db/queries/analytics", () => ({
@@ -37,6 +39,7 @@ import {
   getHumanUnreadConversationIdsAction,
   getLiveConversationPreviewAction,
   getLiveOverviewSnapshotAction,
+  getPinnedConversationPreviewAction,
   markConversationReadAction,
 } from "./dashboard";
 
@@ -259,5 +262,69 @@ describe("getHourlyActivityAction", () => {
     mocks.getPeakHours.mockRejectedValue(new Error("neon timeout"));
 
     await expect(getHourlyActivityAction()).rejects.toThrow("neon timeout");
+  });
+});
+
+describe("getPinnedConversationPreviewAction", () => {
+  const preview = { id: 7, sessionId: "session_7", messages: [] };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // Defaults are set again every time, so one test's rejection never leaks into the next
+    mocks.requireOrg.mockResolvedValue({ userId: "user_1", orgId: "org_safe" });
+    mocks.getPinnedConversationPreview.mockResolvedValue(preview);
+  });
+
+  it("loads the pinned conversation of the session's org only", async () => {
+    await expect(getPinnedConversationPreviewAction(7)).resolves.toBe(preview);
+    expect(mocks.getPinnedConversationPreview).toHaveBeenCalledWith(
+      "org_safe",
+      7,
+    );
+  });
+
+  it.each([
+    ["zero", 0],
+    ["a negative number", -1],
+    ["a decimal", 1.5],
+    ["a numeric string", "7"],
+    ["null", null],
+    ["undefined", undefined],
+    ["NaN", Number.NaN],
+    ["an object", { id: 7 }],
+  ])(
+    "returns null for %s without auth or database work",
+    async (_label, input) => {
+      await expect(
+        getPinnedConversationPreviewAction(input),
+      ).resolves.toBeNull();
+      expect(mocks.requireOrg).not.toHaveBeenCalled();
+      expect(mocks.getPinnedConversationPreview).not.toHaveBeenCalled();
+    },
+  );
+
+  it("returns null when the conversation is not found or has gone quiet", async () => {
+    mocks.getPinnedConversationPreview.mockResolvedValue(null);
+
+    await expect(getPinnedConversationPreviewAction(7)).resolves.toBeNull();
+  });
+
+  it("never queries when the caller has no active organization", async () => {
+    mocks.requireOrg.mockRejectedValue(new Error("No active organization"));
+
+    await expect(getPinnedConversationPreviewAction(7)).rejects.toThrow(
+      "No active organization",
+    );
+    expect(mocks.getPinnedConversationPreview).not.toHaveBeenCalled();
+  });
+
+  it("lets a database failure surface instead of showing nothing silently", async () => {
+    mocks.getPinnedConversationPreview.mockRejectedValue(
+      new Error("neon timeout"),
+    );
+
+    await expect(getPinnedConversationPreviewAction(7)).rejects.toThrow(
+      "neon timeout",
+    );
   });
 });
