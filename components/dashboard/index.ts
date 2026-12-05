@@ -25,3 +25,5 @@ export { default as StartChecklist } from "./StartChecklist";
 export { default as ShareKunCard } from "./ShareKunCard";
 export { default as KnowledgeRailRow } from "./KnowledgeRailRow";
 export { default as LiveTranscript } from "./LiveTranscript";
+export { default as WeeklyActivityView } from "./WeeklyActivityView";
+export { default as HourlyActivityView } from "./HourlyActivityView";

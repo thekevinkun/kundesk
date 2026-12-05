@@ -1,90 +1,103 @@
 "use client";
 
+// "Ringkasan aktivitas" — a small card with two views: this week by day, and all-time by hour
+// The hour view is for admins on a plan with analytics (the same rule as the Analytics page);
+// everyone else sees the weekly view only, with no toggle.
+
+import { useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
-import { getDashboardChartData } from "@/lib/actions/dashboard";
+import { HourlyActivityView, WeeklyActivityView } from "@/components/dashboard";
 import type { DashboardChartData } from "@/types/dashboard";
+
+type ActivityView = "week" | "hour";
+
+const VIEW_OPTIONS: { id: ActivityView; label: string }[] = [
+  { id: "week", label: "Per hari" },
+  { id: "hour", label: "Per jam" },
+];
 
 interface ActivitySnapshotCardProps {
   orgId: string;
   initialDashboardCharts: DashboardChartData;
+  // Decided by canViewHourlyActivity — the server action enforces the same rule again
+  canViewHourly: boolean;
 }
 
 const ActivitySnapshotCard = ({
   orgId,
   initialDashboardCharts,
+  canViewHourly,
 }: ActivitySnapshotCardProps) => {
-  const { data: chartData } = useQuery({
-    queryKey: ["dashboard", orgId, "charts"],
-    queryFn: getDashboardChartData,
-    initialData: initialDashboardCharts,
-    initialDataUpdatedAt: 0,
-    staleTime: 0,
-    refetchOnWindowFocus: false,
-  });
-  const weeklyTotal = chartData.weeklyMessages.reduce(
-    (total, count) => total + count,
-    0,
-  );
-  const weeklyAverage = Math.round(weeklyTotal / chartData.weeklyMessages.length);
-  const monthlyTotal = chartData.monthlyCurrent[chartData.currentMonth] ?? 0;
-  const highestDay = Math.max(...chartData.weeklyMessages, 1);
-  const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const [view, setView] = useState<ActivityView>("week");
+  // The hour view is mounted the first time it is opened, and never before:
+  // opening it is what triggers its fetch
+  const [hourOpened, setHourOpened] = useState(false);
+
+  // If the permission disappears (a plan change), fall back to the weekly view
+  const activeView: ActivityView = canViewHourly ? view : "week";
+
+  const selectView = (next: ActivityView) => {
+    setView(next);
+    if (next === "hour") setHourOpened(true);
+  };
 
   return (
-    <Link
-      href="/dashboard/analytics"
-      className="card-base card-hover block overflow-hidden p-4 focus:outline-none focus:ring-2 focus:ring-(--color-brand)"
+    <section
+      className="card-base overflow-hidden p-4"
+      aria-labelledby="activity-snapshot-title"
     >
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-(--color-text-400)">
-            Ringkasan aktivitas
-          </p>
-          <h2 className="mt-1 text-[15px] font-bold text-(--color-text-900)">
-            {weeklyTotal.toLocaleString("id-ID")} pesan minggu ini
-          </h2>
-        </div>
-        <span className="pt-0.5 text-[10.5px] font-semibold text-(--color-brand)">
+        <p
+          id="activity-snapshot-title"
+          className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-(--color-text-400)"
+        >
+          Ringkasan aktivitas
+        </p>
+        <Link
+          href="/dashboard/analytics"
+          className="text-[10.5px] font-semibold text-(--color-brand) hover:underline focus:outline-none focus:ring-2 focus:ring-(--color-brand)"
+        >
           Analytics →
-        </span>
+        </Link>
       </div>
 
-      <div className="mt-4" aria-label={`${weeklyTotal} pesan pelanggan minggu ini`}>
-        <div className="flex h-13 items-end gap-1">
-          {chartData.weeklyMessages.map((count, index) => (
-            <span
-              key={index}
-              className="flex-1 rounded-t-[3px] bg-(--color-brand)"
-              style={{ height: `${Math.max((count / highestDay) * 100, 8)}%` }}
-              title={`${count} pesan`}
+      {canViewHourly && (
+        <div
+          role="group"
+          aria-label="Tampilan aktivitas"
+          className="mt-2 inline-flex rounded-full bg-(--color-bg-page) p-0.5"
+        >
+          {VIEW_OPTIONS.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={activeView === option.id}
+              onClick={() => selectView(option.id)}
+              className={`rounded-full px-3 py-1 text-[10.5px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-(--color-brand) ${
+                activeView === option.id
+                  ? "bg-(--color-brand) text-white"
+                  : "text-(--color-text-500) hover:text-(--color-text-900)"
+              }`}
             >
-              <span className="sr-only">{count} pesan</span>
-            </span>
+              {option.label}
+            </button>
           ))}
         </div>
-        <div className="mt-1.5 flex gap-1 text-center text-[8.5px] font-medium text-(--color-text-400)">
-          {weekdays.map((day) => (
-            <span key={day} className="flex-1">{day}</span>
-          ))}
-        </div>
-      </div>
+      )}
 
-      <div className="mt-3 grid grid-cols-2 gap-3 border-t border-(--color-border-sm) pt-3">
-        <div>
-          <p className="text-[10px] text-(--color-text-400)">Rata-rata/hari</p>
-          <p className="mt-0.5 text-[16px] font-extrabold tracking-[-0.03em] text-(--color-text-900)">
-            {weeklyAverage.toLocaleString("id-ID")}
-          </p>
-        </div>
-        <div className="border-l border-(--color-border-sm) pl-3">
-          <p className="text-[10px] text-(--color-text-400)">Bulan ini</p>
-          <p className="mt-0.5 text-[16px] font-extrabold tracking-[-0.03em] text-(--color-text-900)">
-            {monthlyTotal.toLocaleString("id-ID")}
-          </p>
-        </div>
+      {/* Both views stay mounted once opened, so switching never refetches or loses the readout */}
+      <div hidden={activeView !== "week"}>
+        <WeeklyActivityView
+          orgId={orgId}
+          initialDashboardCharts={initialDashboardCharts}
+        />
       </div>
-    </Link>
+      {canViewHourly && hourOpened && (
+        <div hidden={activeView !== "hour"}>
+          <HourlyActivityView orgId={orgId} />
+        </div>
+      )}
+    </section>
   );
 };
 

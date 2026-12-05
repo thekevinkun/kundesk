@@ -5,18 +5,21 @@
 // requireOrg() enforces auth — never called without a valid session
 
 import { z } from "zod/v4";
-import { requireOrg } from "@/lib/auth";
+import { requireOrg, requireOrgAdmin } from "@/lib/auth";
 import {
   getRecentActiveConversations,
   findConversationPage,
   getHumanUnreadConversationIds,
   getAwaitingReplyConversationIds,
   markConversationRead,
+  getOrgData,
   getLiveOverviewSnapshot,
   getLiveConversationPreview,
   getRecentKnowledgeItems,
 } from "@/lib/db/queries/dashboard";
 import { getOwnerTimezone } from "@/lib/timezone";
+import { getPeakHours } from "@/lib/db/queries/analytics";
+import { canViewHourlyActivity } from "@/helpers/hourly-activity";
 import { getDashboardCharts } from "@/lib/db/queries/dashboard";
 import type {
   ActionResult,
@@ -106,4 +109,26 @@ export async function markConversationReadAction(
   const { orgId } = await requireOrg();
   await markConversationRead(parsed.data, orgId);
   return { success: true, data: undefined };
+}
+
+// Messages per hour of the day (business timezone), for the dashboard's "Per jam" view
+// Same function and same gate as the Analytics page: admin only, on a plan that includes analytics
+// The rule is enforced HERE — a hidden button in the browser is not a gate
+export async function getHourlyActivityAction(): Promise<
+  ActionResult<number[]>
+> {
+  // Throws for members, like the Analytics page refuses them
+  const { orgId } = await requireOrgAdmin();
+
+  // Plan comes from the database, never from the browser; an unreadable plan counts as Free
+  const org = await getOrgData(orgId);
+  if (!canViewHourlyActivity(true, org?.plan ?? "free")) {
+    return {
+      success: false,
+      error: "Jam tersibuk tersedia di plan Starter dan Pro",
+    };
+  }
+
+  const timezone = await getOwnerTimezone();
+  return { success: true, data: await getPeakHours(orgId, timezone) };
 }

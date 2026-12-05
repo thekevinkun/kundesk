@@ -15,6 +15,7 @@ import {
 import { useConversationStore } from "@/stores/conversation-store";
 import { staggerContainer, staggerItem } from "@/lib/animations";
 import { getLiveOverviewSnapshotAction } from "@/lib/actions/dashboard";
+import { canViewHourlyActivity } from "@/helpers/hourly-activity";
 import { deriveStartChecklist } from "@/helpers/start-checklist";
 import { deriveDashboardPriorities } from "@/helpers/dashboard-priorities";
 import type { ConversationRow as ConversationRowType } from "@/types/api";
@@ -249,6 +250,10 @@ const DashboardOverview = ({
           <ActivitySnapshotCard
             orgId={orgId}
             initialDashboardCharts={initialDashboardCharts}
+            canViewHourly={canViewHourlyActivity(
+              isAdmin,
+              overview.organization.plan,
+            )}
           />
         </section>
         <section className="order-1 min-w-0 space-y-4 xl:order-2">

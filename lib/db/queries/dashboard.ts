@@ -23,6 +23,7 @@ import { toDateSafe } from "@/helpers/format";
 import { QUEUE_FETCH_LIMIT } from "@/helpers/conversation-queue";
 import { splitAttention } from "@/helpers/conversation-attention";
 import { hasProfileContent } from "@/helpers/start-checklist";
+import { mondayIndex } from "@/helpers/activity-card";
 import { LIVE_PREVIEW_MESSAGE_LIMIT } from "@/helpers/live-transcript";
 import type { SubscriptionStatus } from "@/types/billing";
 import type { HandoffStatus, DeliveryChannel } from "@/types/chat";
@@ -323,6 +324,8 @@ export async function getDashboardCharts(
     monthlyCurrent: monthlyComparison.current,
     monthlyPrevious: monthlyComparison.previous,
     weeklyMessages,
+    // Same timezone-shifted clock the year and month above come from, so "today" matches the data
+    todayIndex: mondayIndex(nowInTz.getDay()),
     currentYear,
     currentMonth: nowInTz.getMonth(),
   };

@@ -65,6 +65,8 @@ export interface DashboardChartData {
   monthlyCurrent: number[];
   monthlyPrevious: number[];
   weeklyMessages: number[];
+  // Which entry of weeklyMessages is today in the business timezone (0 = Monday … 6 = Sunday)
+  todayIndex: number;
   currentYear: number;
   currentMonth: number;
 }
@@ -216,4 +218,20 @@ export interface StartChecklistState {
 export interface LiveOpenAction {
   label: string;
   tone: "danger" | "brand" | "quiet";
+}
+
+// ── Per-hour activity view ──
+// A named stretch of the day, for the four summary chips under the hourly bars
+export interface HourPeriod {
+  label: string;
+  // First and last hour of the stretch, both included (0 = midnight, 23 = 11 pm)
+  start: number;
+  end: number;
+}
+
+export interface HourPeriodShare {
+  label: string;
+  count: number;
+  // Whole percent of all messages, rounded the same way the Analytics chips are
+  percent: number;
 }
