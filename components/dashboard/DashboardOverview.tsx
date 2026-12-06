@@ -240,9 +240,9 @@ const DashboardOverview = ({
         />
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[270px_minmax(0,1fr)_250px] xl:items-start">
-        <section className="order-3 min-w-0 space-y-4 xl:order-1">
-          <div className="xl:h-[584px]">
+      <div className="grid gap-5 xl:grid-cols-[270px_minmax(0,1fr)_250px] xl:items-stretch">
+        <section className="order-3 flex min-w-0 flex-col gap-4 xl:order-1">
+          <div className="flex xl:min-h-[584px] xl:flex-1">
             <RecentConversationsPanel
               initialConversations={initialRecentConversations}
             />
@@ -256,7 +256,7 @@ const DashboardOverview = ({
             )}
           />
         </section>
-        <section className="order-1 min-w-0 space-y-4 xl:order-2">
+        <section className="order-1 flex min-w-0 flex-col xl:order-2">
           <LiveConversationWorkspace
             orgId={orgId}
             bot={bot}
@@ -266,7 +266,7 @@ const DashboardOverview = ({
             pendingHandoffCount={overview.queue.pendingHandoffCount}
           />
         </section>
-        <aside className="order-4 grid content-start gap-4 sm:grid-cols-2 xl:order-3 xl:grid-cols-1">
+        <aside className="order-4 grid content-start gap-4 sm:grid-cols-2 xl:order-3 xl:flex xl:flex-col">
           <KnowledgeKunPanel
             orgId={orgId}
             initialItems={initialKnowledgeItems}

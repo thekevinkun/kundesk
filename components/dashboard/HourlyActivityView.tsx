@@ -92,13 +92,13 @@ const HourlyActivityView = ({ orgId }: HourlyActivityViewProps) => {
           : "Jam tersibuk"}
       </h3>
       {/* Names exactly what is counted, so the number is never mistaken for "this week" */}
-      <p className="mt-0.5 text-[10.5px] text-(--color-text-400)">
+      <p className="mt-0.5 text-[10px] text-(--color-text-400)">
         Semua pesan pelanggan sejak awal · waktu bisnis
       </p>
 
       {isPending && (
         <div
-          className="mt-4 flex h-14.25 items-end gap-px"
+          className="mt-4 flex h-13 items-end gap-px"
           aria-busy="true"
           aria-label="Memuat jam tersibuk"
         >

@@ -1,8 +1,10 @@
 "use client";
 
 // "Percakapan live terbaru" — the newest messages of the conversation on stage
-// A fixed-height box that follows the newest message, a bubble glows briefly when its message really
-// arrives, and the open button says what the owner will do there. It is not a reply client.
+// On desktop the message box fills whatever height the row gives it, so the three dashboard columns end
+// together; below that it is capped at 260 px. The box follows the newest message, a bubble glows
+// briefly when its message really arrives, and the open button says what the owner will do there.
+// It is not a reply client.
 
 import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
@@ -104,7 +106,8 @@ const LiveTranscript = ({
   const session = preview ? `#${preview.sessionId.slice(0, 8)}` : null;
 
   return (
-    <div className="border-t border-(--color-border-sm) bg-(--color-bg-page)/55 px-5 py-4">
+    // flex-1 inside the workspace: this block takes the height the row has left
+    <div className="flex flex-1 flex-col border-t border-(--color-border-sm) bg-(--color-bg-page)/55 px-5 py-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-(--color-text-400)">
@@ -151,80 +154,94 @@ const LiveTranscript = ({
         )}
       </div>
 
-      {preview ? (
-        // A region the keyboard can focus and scroll — the scene already announces every event,
-        // so this is deliberately not a live region
-        <div
-          ref={scrollRef}
-          role="region"
-          aria-label="Pesan terbaru"
-          tabIndex={0}
-          onScroll={(event) => {
-            const box = event.currentTarget;
-            stickRef.current = isNearBottom({
-              scrollTop: box.scrollTop,
-              clientHeight: box.clientHeight,
-              scrollHeight: box.scrollHeight,
-            });
-          }}
-          className="mt-3 max-h-[260px] space-y-2.5 overflow-y-auto pr-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-(--color-brand)
-            [&::-webkit-scrollbar]:w-[4px]
-            [&::-webkit-scrollbar-thumb]:bg-(--color-border-sm)
-            hover:[&::-webkit-scrollbar-thumb]:bg-(--color-border)"
-        >
-          {messages.map((message) => {
-            const isCustomer = message.role === "user";
-            const isKun = message.role === "assistant";
-            return (
-              <div
-                key={message.id}
-                className={`flex ${isCustomer ? "justify-start" : "justify-end"}`}
-              >
-                <div
-                  className={`relative max-w-[82%] rounded-[12px] px-3 py-2 text-[12px] leading-relaxed ${
-                    isCustomer
-                      ? "rounded-bl-[4px] border border-(--color-border-sm) bg-(--color-bg-card) text-(--color-text-700)"
-                      : isKun
-                        ? "rounded-br-[4px] bg-(--color-brand-light) text-(--color-text-700)"
-                        : "rounded-br-[4px] bg-(--color-brand) text-white"
-                  }`}
-                >
-                  {/* Brief glow when this message really arrived — never on first load */}
-                  {fresh.has(message.id) && !reduceMotion && (
-                    <motion.span
-                      aria-hidden="true"
-                      variants={queueRowFlashVariants}
-                      initial="hidden"
-                      animate="flash"
-                      className="pointer-events-none absolute inset-0 rounded-[inherit] bg-(--color-brand)/10 ring-2 ring-(--color-brand)"
-                    />
-                  )}
-                  <p
-                    className={`relative mb-0.5 text-[9.5px] font-bold ${
-                      message.role === "human_agent"
-                        ? "text-white/75"
-                        : "text-(--color-text-400)"
-                    }`}
+      {/* The box. On desktop it grows to the height the row gives it and what is inside is positioned
+          absolutely, so neither a long conversation nor the empty text can make the row taller.
+          Below desktop it is a normal block capped at 260 px, as before. */}
+      <div className="relative mt-3 xl:min-h-[160px] xl:flex-1">
+        {preview ? (
+          // A region the keyboard can focus and scroll — the scene already announces every event,
+          // so this is deliberately not a live region
+          <div
+            ref={scrollRef}
+            role="region"
+            aria-label="Pesan terbaru"
+            tabIndex={0}
+            onScroll={(event) => {
+              const box = event.currentTarget;
+              stickRef.current = isNearBottom({
+                scrollTop: box.scrollTop,
+                clientHeight: box.clientHeight,
+                scrollHeight: box.scrollHeight,
+              });
+            }}
+            className="max-h-[260px] overflow-y-auto pr-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-(--color-brand) xl:absolute xl:inset-0 xl:max-h-none
+              [&::-webkit-scrollbar]:w-[4px]
+              [&::-webkit-scrollbar-thumb]:bg-(--color-border-sm)
+              hover:[&::-webkit-scrollbar-thumb]:bg-(--color-border)"
+          >
+            {/* min-h-full + justify-end: a short conversation sits at the bottom, like a chat window */}
+            <div className="flex min-h-full flex-col justify-end gap-2.5">
+              {messages.map((message) => {
+                const isCustomer = message.role === "user";
+                const isKun = message.role === "assistant";
+                return (
+                  <div
+                    key={message.id}
+                    className={`flex ${isCustomer ? "justify-start" : "justify-end"}`}
                   >
-                    {roleLabel(message.role)} ·{" "}
-                    <span suppressHydrationWarning>
-                      {formatClock(message.createdAt)}
-                    </span>
-                  </p>
-                  <p className="relative line-clamp-3 whitespace-pre-wrap">
-                    {message.content}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <p className="mt-2 text-[11.5px] leading-relaxed text-(--color-text-500)">
-          Saat pelanggan mulai chat, percakapan terbaru yang benar-benar aktif
-          akan tampil di sini.
-        </p>
-      )}
+                    <div
+                      className={`relative max-w-[82%] rounded-[12px] px-3 py-2 text-[12px] leading-relaxed ${
+                        isCustomer
+                          ? "rounded-bl-[4px] border border-(--color-border-sm) bg-(--color-bg-card) text-(--color-text-700)"
+                          : isKun
+                            ? "rounded-br-[4px] bg-(--color-brand-light) text-(--color-text-700)"
+                            : "rounded-br-[4px] bg-(--color-brand) text-white"
+                      }`}
+                    >
+                      {/* Brief glow when this message really arrived — never on first load */}
+                      {fresh.has(message.id) && !reduceMotion && (
+                        <motion.span
+                          aria-hidden="true"
+                          variants={queueRowFlashVariants}
+                          initial="hidden"
+                          animate="flash"
+                          className="pointer-events-none absolute inset-0 rounded-[inherit] bg-(--color-brand)/10 ring-2 ring-(--color-brand)"
+                        />
+                      )}
+                      <p
+                        className={`relative mb-0.5 text-[9.5px] font-bold ${
+                          message.role === "human_agent"
+                            ? "text-white/75"
+                            : "text-(--color-text-400)"
+                        }`}
+                      >
+                        {roleLabel(message.role)} ·{" "}
+                        <span suppressHydrationWarning>
+                          {formatClock(message.createdAt)}
+                        </span>
+                      </p>
+                      <p className="relative line-clamp-3 whitespace-pre-wrap">
+                        {message.content}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          // Always on screen, never waiting for a conversation: the words sit in the middle of the box
+          <div className="flex flex-col items-center justify-center py-6 text-center xl:absolute xl:inset-0 xl:py-0">
+            <span aria-hidden="true" className="mb-2 text-2xl">
+              💬
+            </span>
+            <p className="max-w-xs text-[11.5px] leading-relaxed text-(--color-text-500)">
+              Saat pelanggan mulai chat, percakapan terbaru yang benar-benar
+              aktif akan tampil di sini.
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

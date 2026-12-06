@@ -131,7 +131,7 @@ const LiveConversationWorkspace = ({
 
   return (
     <section
-      className="card-base overflow-hidden"
+      className="card-base flex flex-1 flex-col overflow-hidden"
       aria-labelledby="live-workspace-title"
       aria-busy={isPlaceholderData}
     >
@@ -172,7 +172,7 @@ const LiveConversationWorkspace = ({
         </span>
       </div>
 
-      <div className="relative overflow-hidden bg-[linear-gradient(135deg,var(--color-brand-light),var(--color-bg-page)_58%,var(--color-brand-light))] px-4 py-5">
+      <div className="relative shrink-0 overflow-hidden bg-[linear-gradient(135deg,var(--color-brand-light),var(--color-bg-page)_58%,var(--color-brand-light))] px-4 py-5">
         <div className="pointer-events-none absolute inset-0 opacity-50 [background-image:linear-gradient(30deg,transparent_48%,var(--color-border)_49%,var(--color-border)_51%,transparent_52%),linear-gradient(150deg,transparent_48%,var(--color-border)_49%,var(--color-border)_51%,transparent_52%)] [background-size:44px_26px]" />
         {/* Fixed-ratio stage — characters, threads and labels scale together */}
         <div className="relative mx-auto aspect-[59/33] w-full max-w-[590px]">
@@ -283,7 +283,7 @@ const LiveConversationWorkspace = ({
       </div>
 
       <div
-        className={`transition-opacity ${isPlaceholderData ? "opacity-60" : ""}`}
+        className={`flex flex-1 flex-col transition-opacity ${isPlaceholderData ? "opacity-60" : ""}`}
       >
         <LiveTranscript
           isPinned={pinnedId !== null}

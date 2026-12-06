@@ -69,7 +69,7 @@ const WeeklyActivityView = ({
         <div
           role="group"
           aria-label="Pesan pelanggan per hari minggu ini"
-          className="flex h-14.25 items-end gap-1"
+          className="flex h-13 items-end gap-1"
           onMouseLeave={() => setActiveIndex(null)}
         >
           {weekly.map((count, index) => {

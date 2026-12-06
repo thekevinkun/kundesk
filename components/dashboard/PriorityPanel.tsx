@@ -44,7 +44,7 @@ const PriorityPanel = ({ items, allClear }: PriorityResult) => {
 
   return (
     <section
-      className="card-base block p-5"
+      className="card-base flex flex-col p-5 xl:flex-1"
       aria-labelledby="current-priority-title"
     >
       <div className="flex items-center justify-between gap-3">
@@ -62,14 +62,21 @@ const PriorityPanel = ({ items, allClear }: PriorityResult) => {
       </div>
 
       {items.length === 0 ? (
-        <>
-          <p className="mt-1.5 text-[15px] font-bold text-(--color-text-900)">
+        // Centered in whatever height the card has, so a tall card looks deliberate instead of empty
+        <div className="flex flex-1 flex-col items-center justify-center py-3 text-center">
+          <span
+            aria-hidden="true"
+            className="flex size-10 items-center justify-center rounded-full bg-(--color-success-bg) text-[18px] font-extrabold text-(--color-success)"
+          >
+            ✓
+          </span>
+          <p className="mt-3 text-[15px] font-bold text-(--color-text-900)">
             {allClear.title}
           </p>
-          <p className="mt-2 text-[11.5px] leading-relaxed text-(--color-text-500)">
+          <p className="mt-1.5 max-w-[200px] text-[11.5px] leading-relaxed text-(--color-text-500)">
             {allClear.detail}
           </p>
-        </>
+        </div>
       ) : (
         <>
           {/* Polite live region: a new item appearing is announced without interrupting */}
