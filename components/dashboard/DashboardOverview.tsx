@@ -67,20 +67,23 @@ const Metric = ({
   detail: string;
   tone: string;
 }) => (
-  <div className="card-base flex min-w-0 gap-3 p-4">
+  <div className="card-base flex min-w-0 flex-1 gap-3 p-4">
     <span
       className={`flex size-10 shrink-0 items-center justify-center rounded-[12px] text-lg ${tone}`}
       aria-hidden="true"
     >
       {icon}
     </span>
+
     <div className="min-w-0">
       <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-(--color-text-400)">
         {label}
       </p>
+
       <p className="mt-1 text-[25px] font-extrabold leading-none tracking-[-0.04em] text-(--color-text-900)">
         {value}
       </p>
+
       <p className="mt-1.5 text-[11px] text-(--color-text-500)">{detail}</p>
     </div>
   </div>
@@ -188,12 +191,12 @@ const DashboardOverview = ({
           </div>
         </div>
         <motion.section
-          className="mt-5 grid grid-cols-2 gap-2 xl:grid-cols-4"
+          className="mt-5 grid grid-cols-2 items-stretch gap-2 xl:grid-cols-4"
           variants={staggerContainer}
           initial="hidden"
           animate="visible"
         >
-          <motion.div variants={staggerItem}>
+          <motion.div variants={staggerItem} className="flex">
             <Metric
               icon="💬"
               label="Pesan Hari Ini"
@@ -202,7 +205,8 @@ const DashboardOverview = ({
               tone="bg-(--color-brand-light) text-(--color-brand)"
             />
           </motion.div>
-          <motion.div variants={staggerItem}>
+
+          <motion.div variants={staggerItem} className="flex">
             <Metric
               icon="✦"
               label="Auto-Bot"
@@ -211,7 +215,8 @@ const DashboardOverview = ({
               tone="bg-(--color-success-bg) text-(--color-success)"
             />
           </motion.div>
-          <motion.div variants={staggerItem}>
+
+          <motion.div variants={staggerItem} className="flex">
             <Metric
               icon="⚡"
               label="Avg. Respon"
@@ -220,7 +225,8 @@ const DashboardOverview = ({
               tone="bg-(--color-warning-bg) text-(--color-warning)"
             />
           </motion.div>
-          <motion.div variants={staggerItem}>
+
+          <motion.div variants={staggerItem} className="flex">
             <Metric
               icon="👥"
               label="Pengunjung Unik"
@@ -242,7 +248,7 @@ const DashboardOverview = ({
 
       <div className="grid gap-5 xl:grid-cols-[270px_minmax(0,1fr)_250px] xl:items-stretch">
         <section className="order-3 flex min-w-0 flex-col gap-4 xl:order-1">
-          <div className="flex xl:min-h-[584px] xl:flex-1">
+          <div className="grid grid-cols-1 xl:min-h-[584px] xl:flex-1">
             <RecentConversationsPanel
               initialConversations={initialRecentConversations}
             />

@@ -26,7 +26,9 @@ interface ShareKunCardProps {
 // Same origin source the Widget page uses
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://localhost:3000";
 
-const TILE = "flex flex-col rounded-[12px] border border-(--color-border) p-4";
+// min-w-0: a tile may be narrower than its longest line, so a long link ends in "…" instead of widening the page
+const TILE =
+  "flex min-w-0 flex-col rounded-[12px] border border-(--color-border) p-4";
 const COPY_BUTTON =
   "mt-3 inline-flex h-9 items-center justify-center rounded-[10px] bg-(--color-brand) px-4 text-[12px] font-semibold text-white transition-colors hover:bg-(--color-brand-dark) focus:outline-none focus:ring-2 focus:ring-(--color-brand) focus:ring-offset-2";
 
@@ -87,7 +89,7 @@ const ShareKunCard = ({
           )}
         </div>
       ) : (
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
           {/* QR code */}
           <div className={TILE}>
             <div className="flex items-center gap-3">
