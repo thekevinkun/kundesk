@@ -12,6 +12,7 @@ import {
   Filler,
   Tooltip,
 } from "chart.js";
+import type { ResponseTimePoint } from "@/types/analytics";
 
 Chart.register(
   LineController,
@@ -24,8 +25,8 @@ Chart.register(
 );
 
 interface ResponseTrendChartProps {
-  // { date: "DD/MM", avgMs: number }[] sorted oldest→newest
-  data: { date: string; avgMs: number }[];
+  // One point per day, oldest first — avgMs is null on days without a KUN reply
+  data: ResponseTimePoint[];
 }
 
 const ResponseTrendChart = ({ data }: ResponseTrendChartProps) => {
@@ -63,15 +64,15 @@ const ResponseTrendChart = ({ data }: ResponseTrendChartProps) => {
     gradient.addColorStop(0, "rgba(139,92,246,0.15)");
     gradient.addColorStop(1, "rgba(139,92,246,0.01)");
 
-    // Convert ms → seconds for every data point
-    const secondsData = data.map((d) =>
-      parseFloat((d.avgMs / 1000).toFixed(2)),
+    // ms → seconds; a day without a reading stays null so the line breaks instead of dropping to 0
+    const secondsData: (number | null)[] = data.map((point) =>
+      point.avgMs === null ? null : parseFloat((point.avgMs / 1000).toFixed(2)),
     );
 
     chartRef.current = new Chart(canvas, {
       type: "line",
       data: {
-        labels: data.map((d) => d.date),
+        labels: data.map((point) => point.date),
         datasets: [
           {
             data: secondsData,
@@ -79,9 +80,21 @@ const ResponseTrendChart = ({ data }: ResponseTrendChartProps) => {
             borderWidth: 2.5,
             fill: true,
             backgroundColor: gradient,
-            tension: 0.45,
+            // No smoothing — a curve would invent values between real readings
+            tension: 0,
+            // Never draw a line across days that have no reading
+            spanGaps: false,
             clip: 8,
-            pointRadius: 0,
+            // A reading with empty neighbours would be invisible as a line — show it as a dot
+            pointRadius: (context) => {
+              const index = context.dataIndex;
+              const previousEmpty =
+                index === 0 || secondsData[index - 1] === null;
+              const nextEmpty =
+                index === secondsData.length - 1 ||
+                secondsData[index + 1] === null;
+              return previousEmpty && nextEmpty ? 3 : 0;
+            },
             pointHoverRadius: 5,
             pointBackgroundColor: lineColor,
             pointBorderColor: "white",
@@ -94,8 +107,7 @@ const ResponseTrendChart = ({ data }: ResponseTrendChartProps) => {
           legend: { display: false },
           tooltip: {
             callbacks: {
-              // Show seconds with unit — clear and readable
-              label: (ctx) => ` ${ctx.parsed.y}s rata-rata`,
+              label: (item) => ` ${item.parsed.y}s rata-rata`,
             },
             backgroundColor: tooltipBg,
             titleColor: tooltipTitle,
@@ -123,21 +135,13 @@ const ResponseTrendChart = ({ data }: ResponseTrendChartProps) => {
               color: tickColor,
               padding: 8,
               font: { family: "var(--font-body)", size: 11 },
-              // Always show "s" unit on y-axis ticks
-              callback: (val) => `${val}s`,
+              callback: (value) => `${value}s`,
             },
             // Start at 0 — so owner sees absolute time, not relative change
             beginAtZero: true,
           },
         },
-        layout: {
-          padding: {
-            top: 8,
-            right: 8,
-            left: 4,
-            bottom: 2,
-          },
-        },
+        layout: { padding: { top: 8, right: 8, left: 4, bottom: 2 } },
         interaction: { mode: "index", intersect: false },
         animation: { duration: 1000 },
         responsive: true,
@@ -152,7 +156,11 @@ const ResponseTrendChart = ({ data }: ResponseTrendChartProps) => {
   }, [data, resolvedTheme]);
 
   return (
-    <div className="h-[140px]">
+    <div
+      className="h-[140px]"
+      role="img"
+      aria-label="Grafik garis rata-rata waktu respons KUN per hari"
+    >
       <canvas ref={canvasRef} />
     </div>
   );

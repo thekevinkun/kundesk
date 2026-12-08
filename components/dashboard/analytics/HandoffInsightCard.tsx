@@ -8,10 +8,11 @@ import { Chart, DoughnutController, ArcElement, Tooltip } from "chart.js";
 import LockedFeatureOverlay from "./LockedFeatureOverlay";
 import { staggerItem } from "@/lib/animations";
 import { getHandoffInsightCopy, SENTIMENT_COLORS } from "./constants";
+import type { DailyCountPoint } from "@/types/analytics";
 
-// HandoffTrendChart pattern reused for the handoff trend line
-const HandoffTrendLine = dynamic(
-  () => import("@/components/dashboard/charts/HandoffTrendChart"),
+// Daily bars for the handoff trend — the same component as the message volume chart
+const HandoffTrendBars = dynamic(
+  () => import("@/components/dashboard/charts/DailyBarChart"),
   { ssr: false },
 );
 
@@ -21,7 +22,7 @@ interface HandoffInsightCardProps {
   aiCount: number;
   handoffCount: number;
   handoffRate: number;
-  trend: { date: string; count: number }[];
+  trend: DailyCountPoint[];
   locked?: boolean;
 }
 
@@ -106,7 +107,10 @@ const SplitDonut = ({
 
   return (
     <div className="relative w-[120px] h-[120px] flex-shrink-0">
-      <canvas ref={canvasRef} />
+      <canvas 
+        ref={canvasRef} 
+        style={{ position: "relative", zIndex: 20 }}
+      />
       {/* Center label — AI % */}
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
         <span className="text-[20px] font-extrabold tracking-[-0.04em] text-(--color-text-900) leading-none">
@@ -187,12 +191,17 @@ const HandoffInsightCard = ({
               <p className="text-[11px] text-(--color-text-400) mb-2 font-medium uppercase tracking-wider">
                 Tren Handoff 30 Hari
               </p>
-              {trend.length > 0 ? (
-                <HandoffTrendLine data={trend} />
+              {trend.some((point) => point.count > 0) ? (
+                <HandoffTrendBars
+                  data={trend}
+                  unit="handoff"
+                  color="#f87171"
+                  ariaLabel="Grafik batang jumlah handoff per hari, 30 hari terakhir"
+                />
               ) : (
                 <div className="h-[140px] flex items-center justify-center">
                   <p className="text-[12px] text-(--color-text-400)">
-                    Belum ada data handoff
+                    Tidak ada handoff dalam 30 hari terakhir
                   </p>
                 </div>
               )}

@@ -4,36 +4,37 @@ import { useEffect, useRef } from "react";
 import { useTheme } from "@teispace/next-themes";
 import {
   Chart,
-  LineController,
-  LineElement,
-  PointElement,
+  BarController,
+  BarElement,
   LinearScale,
   CategoryScale,
-  Filler,
   Tooltip,
 } from "chart.js";
+import type { DailyCountPoint } from "@/types/analytics";
 
-// Register only what area chart needs
-Chart.register(
-  LineController,
-  LineElement,
-  PointElement,
-  LinearScale,
-  CategoryScale,
-  Filler,
-  Tooltip,
-);
+// Register only what a bar chart needs
+Chart.register(BarController, BarElement, LinearScale, CategoryScale, Tooltip);
 
-interface AreaChartProps {
-  // Array of { date: "DD/MM", count: number } sorted oldest→newest
-  data: { date: string; count: number }[];
-  accentColor?: string;
+interface DailyBarChartProps {
+  // One point per day of the window, oldest first — quiet days are real zeros
+  data: DailyCountPoint[];
+  // Word after the number in the tooltip, e.g. "pesan" or "handoff"
+  unit: string;
+  // Screen-reader description — a canvas has no text of its own
+  ariaLabel: string;
+  // Bar color; falls back to the org brand color
+  color?: string;
 }
 
-const AreaChart = ({ data, accentColor }: AreaChartProps) => {
+const DailyBarChart = ({
+  data,
+  unit,
+  ariaLabel,
+  color,
+}: DailyBarChartProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<Chart | null>(null);
-  // Rebuild chart when theme toggles — CSS variables change value
+  // Rebuild when the theme toggles — CSS variables change value
   const { resolvedTheme } = useTheme();
 
   useEffect(() => {
@@ -41,11 +42,9 @@ const AreaChart = ({ data, accentColor }: AreaChartProps) => {
     if (!canvas) return;
 
     const style = getComputedStyle(document.documentElement);
-    const brandColor =
-      accentColor ??
-      (style.getPropertyValue("--color-brand").trim() || "#069494");
-
-    // Read card bg for tooltip — white in light, dark card in dark mode
+    // Explicit color wins; otherwise the live brand color
+    const barColor =
+      color ?? (style.getPropertyValue("--color-brand").trim() || "#069494");
     const tooltipBg =
       style.getPropertyValue("--color-bg-card").trim() || "#ffffff";
     const tooltipTitle =
@@ -61,37 +60,27 @@ const AreaChart = ({ data, accentColor }: AreaChartProps) => {
 
     chartRef.current?.destroy();
 
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const gradient = ctx.createLinearGradient(0, 0, 0, 200);
-    gradient.addColorStop(
-      0,
-      `color-mix(in srgb, ${brandColor} 19%, transparent)`,
-    );
-    gradient.addColorStop(
-      1,
-      `color-mix(in srgb, ${brandColor} 1%, transparent)`,
+    // Today is the last point — solid, the other days are paler
+    const lastIndex = data.length - 1;
+    const barColors = data.map((_, index) =>
+      index === lastIndex
+        ? barColor
+        : `color-mix(in srgb, ${barColor} 45%, transparent)`,
     );
 
     chartRef.current = new Chart(canvas, {
-      type: "line",
+      type: "bar",
       data: {
-        labels: data.map((d) => d.date),
+        labels: data.map((point) => point.date),
         datasets: [
           {
-            data: data.map((d) => d.count),
-            borderColor: brandColor,
-            borderWidth: 2.5,
-            fill: true,
-            backgroundColor: gradient,
-            tension: 0.45,
-            clip: 8,
-            pointRadius: 0,
-            pointHoverRadius: 5,
-            pointBackgroundColor: brandColor,
-            pointBorderColor: "white",
-            pointBorderWidth: 2,
+            data: data.map((point) => point.count),
+            backgroundColor: barColors,
+            hoverBackgroundColor: barColor,
+            borderRadius: 4,
+            maxBarThickness: 18,
+            categoryPercentage: 0.85,
+            barPercentage: 0.9,
           },
         ],
       },
@@ -100,13 +89,12 @@ const AreaChart = ({ data, accentColor }: AreaChartProps) => {
           legend: { display: false },
           tooltip: {
             callbacks: {
-              label: (ctx) => ` ${ctx.parsed.y} pesan`,
+              label: (item) => ` ${item.parsed.y} ${unit}`,
             },
-            // Dynamic colors — correct in both light and dark
             backgroundColor: tooltipBg,
             titleColor: tooltipTitle,
             bodyColor: tooltipBody,
-            borderColor: borderColor,
+            borderColor,
             borderWidth: 1,
             padding: 10,
             cornerRadius: 10,
@@ -123,23 +111,20 @@ const AreaChart = ({ data, accentColor }: AreaChartProps) => {
             },
           },
           y: {
+            // Always from zero — the bar height IS the amount
+            beginAtZero: true,
             grid: { color: gridColor },
             border: { display: false, dash: [4, 4] },
             ticks: {
+              // Counts are whole numbers — never 0.5 messages
+              precision: 0,
               color: tickColor,
               padding: 8,
               font: { family: "var(--font-body)", size: 11 },
             },
           },
         },
-        layout: {
-          padding: {
-            top: 8,
-            right: 8,
-            left: 4,
-            bottom: 2,
-          },
-        },
+        layout: { padding: { top: 8, right: 8, left: 4, bottom: 2 } },
         interaction: { mode: "index", intersect: false },
         animation: { duration: 1000 },
         responsive: true,
@@ -151,14 +136,13 @@ const AreaChart = ({ data, accentColor }: AreaChartProps) => {
       chartRef.current?.destroy();
       chartRef.current = null;
     };
-    // resolvedTheme in deps — rebuilds chart with fresh CSS variable values on toggle
-  }, [data, resolvedTheme, accentColor]);
+  }, [data, unit, color, resolvedTheme]);
 
   return (
-    <div className="h-[140px]">
+    <div className="h-[140px]" role="img" aria-label={ariaLabel}>
       <canvas ref={canvasRef} />
     </div>
   );
 };
 
-export default AreaChart;
+export default DailyBarChart;

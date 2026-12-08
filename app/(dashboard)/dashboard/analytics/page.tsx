@@ -21,6 +21,12 @@ import {
 import { getOwnerTimezone } from "@/lib/timezone";
 import { clusterTopQuestions } from "@/lib/ai/cluster";
 import { getDailyMessageTrend } from "@/lib/db/queries/dashboard";
+import {
+  alignToDays,
+  buildDayLabels,
+  TREND_WINDOW_DAYS,
+} from "@/helpers/trend-series";
+import type { DailyCountPoint, ResponseTimePoint } from "@/types/analytics";
 
 export const metadata: Metadata = {
   title: "Analytics",
@@ -48,7 +54,7 @@ export default async function AnalyticsRoute() {
     .from(orgs)
     .where(eq(orgs.id, orgId))
     .limit(1);
-    
+
   // Defensive normalization — orgs.plan is unconstrained text in the DB, so
   // an unexpected/corrupted value (manual Neon edit, webhook bug, etc.) must
   // degrade to Free-tier behavior rather than crash the whole page on an
@@ -94,6 +100,31 @@ export default async function AnalyticsRoute() {
     getDailyMessageTrend(orgId, timezone),
   ]);
 
+  // "Today" on the business calendar — the same shifted-clock trick the dashboard uses,
+  // so the date getters read the owner's date, not the server's
+  const todayInTz = new Date(
+    new Date().toLocaleString("en-US", { timeZone: timezone }),
+  );
+  // One label per day of the window, oldest first — the SQL only returns days that have rows
+  const dayLabels = buildDayLabels(todayInTz, TREND_WINDOW_DAYS);
+  // Quiet days become real zeros, so a chart can show them instead of skipping over them
+  const dailySeries = alignToDays<DailyCountPoint>(
+    dailyTrend,
+    dayLabels,
+    (date) => ({ date, count: 0 }),
+  );
+  const handoffSeries = alignToDays<DailyCountPoint>(
+    handoffTrend,
+    dayLabels,
+    (date) => ({ date, count: 0 }),
+  );
+  // A day with no KUN reply has NO response time: null, never 0 (a 0 would be a fake reading)
+  const responseSeries = alignToDays<ResponseTimePoint>(
+    responseTrend,
+    dayLabels,
+    (date) => ({ date, avgMs: null }),
+  );
+
   return (
     <AnalyticsPage
       totalConversations={totalConversations}
@@ -102,12 +133,12 @@ export default async function AnalyticsRoute() {
       avgResponseTime={avgResponseTime}
       aiCount={aiVsHandoff.aiCount}
       handoffCount={aiVsHandoff.handoffCount}
-      handoffTrend={handoffTrend}
+      handoffTrend={handoffSeries}
       topQuestions={clusteredQuestions}
       channelBreakdown={channelBreakdown}
       peakHours={peakHours}
-      dailyTrend={dailyTrend}
-      responseTrend={responseTrend}
+      dailyTrend={dailySeries}
+      responseTrend={responseSeries}
       isAnalyticsLocked={!hasFullAnalytics}
     />
   );

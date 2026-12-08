@@ -4,8 +4,10 @@ import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import AnalyticsKpiStrip from "@/components/dashboard/analytics/AnalyticsKpiStrip";
 import { fadeUp, staggerContainer } from "@/lib/animations";
+import { hasEnoughTrendData, MIN_ACTIVE_DAYS } from "@/helpers/trend-series";
 import type { QuestionCluster } from "@/lib/ai/cluster";
 import type { DeliveryChannel } from "@/types/chat";
+import type { DailyCountPoint, ResponseTimePoint } from "@/types/analytics";
 
 // Dynamic imports — Chart.js is heavy, load after shell renders
 const HandoffInsightCard = dynamic(
@@ -53,9 +55,9 @@ const PeakHoursCard = dynamic(
   },
 );
 
-// Lazy-load the two line charts — both use Chart.js
-const AreaChart = dynamic(
-  () => import("@/components/dashboard/charts/AreaChart"),
+// Daily bars for message volume — counts per day read honestly as bars
+const DailyBarChart = dynamic(
+  () => import("@/components/dashboard/charts/DailyBarChart"),
   {
     ssr: false,
     loading: () => <div className="skeleton rounded-[10px] h-[140px] w-full" />,
@@ -80,17 +82,17 @@ interface AnalyticsPageProps {
   // Handoff insight
   aiCount: number;
   handoffCount: number;
-  handoffTrend: { date: string; count: number }[];
+  handoffTrend: DailyCountPoint[];
   // Top questions
   topQuestions: QuestionCluster[];
   // Channel breakdown
   channelBreakdown: { channel: DeliveryChannel; count: number }[];
   // Peak hours
   peakHours: number[];
-  // Message volume trend
-  dailyTrend: { date: string; count: number }[];
-  // Response time trend
-  responseTrend: { date: string; avgMs: number }[];
+  // Message volume trend — one point per day, quiet days are zeros
+  dailyTrend: DailyCountPoint[];
+  // Response time trend — one point per day, null where KUN did not reply
+  responseTrend: ResponseTimePoint[];
   // Free plan — blurs/locks HandoffInsightCard, TopQuestionsCard, PeakHoursCard
   isAnalyticsLocked: boolean;
 }
@@ -110,6 +112,13 @@ const AnalyticsPage = ({
   responseTrend,
   isAnalyticsLocked,
 }: AnalyticsPageProps) => {
+  // Any message in the window? An all-zero series is "no data", not a flat chart
+  const hasVolumeData = dailyTrend.some((point) => point.count > 0);
+  // A line needs a few days with readings before it says anything
+  const hasResponseTrend = hasEnoughTrendData(
+    responseTrend.map((point) => point.avgMs),
+  );
+
   return (
     <motion.div variants={fadeUp} initial="hidden" animate="visible">
       {/* Page header */}
@@ -172,8 +181,12 @@ const AnalyticsPage = ({
                 Total pesan harian — 30 hari terakhir
               </p>
             </div>
-            {dailyTrend.length > 0 ? (
-              <AreaChart data={dailyTrend} />
+            {hasVolumeData ? (
+              <DailyBarChart
+                data={dailyTrend}
+                unit="pesan"
+                ariaLabel="Grafik batang jumlah pesan pelanggan per hari, 30 hari terakhir"
+              />
             ) : (
               <div className="h-[140px] flex items-center justify-center">
                 <p className="text-[12px] text-(--color-text-400)">
@@ -193,12 +206,13 @@ const AnalyticsPage = ({
                 Rata-rata waktu respons KUN per hari
               </p>
             </div>
-            {responseTrend.length > 0 ? (
+            {hasResponseTrend ? (
               <ResponseTrendChart data={responseTrend} />
             ) : (
-              <div className="h-[140px] flex items-center justify-center">
+              <div className="h-[140px] flex items-center justify-center px-4 text-center">
                 <p className="text-[12px] text-(--color-text-400)">
-                  Belum ada data response time
+                  Belum cukup data untuk tren — butuh balasan KUN di minimal{" "}
+                  {MIN_ACTIVE_DAYS} hari berbeda.
                 </p>
               </div>
             )}
