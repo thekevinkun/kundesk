@@ -12,8 +12,14 @@ const HourlyBarChart = dynamic(
   { ssr: false },
 );
 
+// Decorative bar heights (percent) for the locked preview — a believable day shape, NOT data
+const PREVIEW_BAR_HEIGHTS = [
+  12, 8, 6, 5, 6, 10, 18, 30, 42, 55, 60, 52, 45, 50, 58, 62, 55, 48, 40, 52,
+  70, 64, 45, 28,
+];
+
 interface PeakHoursCardProps {
-  // 24-element array — index = hour (0=midnight)
+  // 24-element array — index = hour (0=midnight). Empty on locked plans: the server sends nothing.
   data: number[];
   locked?: boolean;
 }
@@ -45,7 +51,7 @@ const PeakHoursCard = ({ data, locked = false }: PeakHoursCardProps) => {
           </p>
         </div>
 
-        {/* Peak hour callout — hidden when locked, revealing this defeats the blur below */}
+        {/* Peak hour callout — only with real data, so never on a locked plan */}
         {!locked && total > 0 && (
           <div className="text-right">
             <div className="text-[20px] font-extrabold tracking-[-0.04em] text-(--color-text-900) leading-none">
@@ -58,53 +64,72 @@ const PeakHoursCard = ({ data, locked = false }: PeakHoursCardProps) => {
         )}
       </div>
 
-      {/* Chart — blurred + overlaid when locked */}
       <div className="relative flex-1 min-h-0 flex flex-col">
-        <div
-          className={
-            locked
-              ? "flex-1 min-h-0 flex flex-col blur-sm pointer-events-none select-none"
-              : "flex-1 min-h-0 flex flex-col"
-          }
-          aria-hidden={locked}
-        >
-          {total === 0 ? (
-            <div className="flex flex-col items-center justify-center py-10 text-center">
-              <span className="text-[32px] mb-3">🕐</span>
-              <p className="text-[13px] text-(--color-text-500) font-medium">
-                Belum ada data aktivitas
-              </p>
+        {locked ? (
+          // Static preview — the shapes are decorative, no real hour data exists on this plan
+          <div
+            className="flex flex-col flex-1 min-h-[220px] blur-sm pointer-events-none select-none"
+            aria-hidden="true"
+          >
+            <div className="flex h-[170px] items-end gap-1 px-1">
+              {PREVIEW_BAR_HEIGHTS.map((height, hour) => (
+                <div
+                  key={hour}
+                  className="flex-1 rounded-t-[3px] bg-(--color-border)"
+                  style={{ height: `${height}%` }}
+                />
+              ))}
             </div>
-          ) : (
-            <div className="flex flex-col flex-1 min-h-0">
-              <div className="flex-1 min-h-0">
-                <HourlyBarChart data={data} />
-              </div>
+            <div className="grid grid-cols-4 gap-2 mt-4">
+              {DAY_PERIODS.map((period) => (
+                <div
+                  key={period.label}
+                  className="rounded-[8px] bg-(--color-bg-page) border border-(--color-border) px-3 py-2 text-center"
+                >
+                  <div className="mx-auto h-3 w-8 rounded-full bg-(--color-border)" />
+                  <div className="text-[10.5px] text-(--color-text-400) font-medium mt-1.5">
+                    {period.label}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : total === 0 ? (
+          <div className="flex flex-col items-center justify-center py-10 text-center">
+            <span className="text-[32px] mb-3">🕐</span>
+            <p className="text-[13px] text-(--color-text-500) font-medium">
+              Belum ada data aktivitas
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col flex-1 min-h-0">
+            <div className="flex-1 min-h-0">
+              <HourlyBarChart data={data} />
+            </div>
 
-              {/* Period breakdown — 4 summary chips below chart — pinned to bottom */}
-              <div className="grid grid-cols-4 gap-2 mt-4">
-                {periodVolumes.map((period) => {
-                  const pct =
-                    total > 0 ? Math.round((period.count / total) * 100) : 0;
+            {/* Period breakdown — 4 summary chips below chart — pinned to bottom */}
+            <div className="grid grid-cols-4 gap-2 mt-4">
+              {periodVolumes.map((period) => {
+                const pct =
+                  total > 0 ? Math.round((period.count / total) * 100) : 0;
 
-                  return (
-                    <div
-                      key={period.label}
-                      className="rounded-[8px] bg-(--color-bg-page) border border-(--color-border) px-3 py-2 text-center"
-                    >
-                      <div className="text-[13px] font-bold text-(--color-text-900)">
-                        {pct}%
-                      </div>
-                      <div className="text-[10.5px] text-(--color-text-400) font-medium mt-0.5">
-                        {period.label}
-                      </div>
+                return (
+                  <div
+                    key={period.label}
+                    className="rounded-[8px] bg-(--color-bg-page) border border-(--color-border) px-3 py-2 text-center"
+                  >
+                    <div className="text-[13px] font-bold text-(--color-text-900)">
+                      {pct}%
                     </div>
-                  );
-                })}
-              </div>
+                    <div className="text-[10.5px] text-(--color-text-400) font-medium mt-0.5">
+                      {period.label}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {locked && <LockedFeatureOverlay />}
       </div>

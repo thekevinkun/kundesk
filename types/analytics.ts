@@ -12,3 +12,13 @@ export interface ResponseTimePoint {
   date: string;
   avgMs: number | null;
 }
+
+// Which Analytics cards the current plan can see — true means unlocked
+export interface AnalyticsAccess {
+  // Handoff donut, trend and advice (the handoff RATE itself stays a public KPI)
+  handoffDetail: boolean;
+  // AI-grouped question topics
+  topics: boolean;
+  // Messages by hour of day
+  peakHours: boolean;
+}

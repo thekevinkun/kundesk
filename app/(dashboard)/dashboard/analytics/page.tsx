@@ -5,7 +5,6 @@ import { AnalyticsPage, AccessRestricted } from "@/components/dashboard";
 import { requireOrg } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { orgs } from "@/lib/db/schema";
-import { PLAN_LIMITS, type PlanName } from "@/types/billing";
 import {
   getTotalConversations,
   getHandoffRate,
@@ -21,6 +20,7 @@ import {
 import { getOwnerTimezone } from "@/lib/timezone";
 import { clusterTopQuestions } from "@/lib/ai/cluster";
 import { getDailyMessageTrend } from "@/lib/db/queries/dashboard";
+import { getAnalyticsAccess, normalizePlan } from "@/helpers/analytics-access";
 import {
   alignToDays,
   buildDayLabels,
@@ -55,18 +55,12 @@ export default async function AnalyticsRoute() {
     .where(eq(orgs.id, orgId))
     .limit(1);
 
-  // Defensive normalization — orgs.plan is unconstrained text in the DB, so
-  // an unexpected/corrupted value (manual Neon edit, webhook bug, etc.) must
-  // degrade to Free-tier behavior rather than crash the whole page on an
-  // undefined PLAN_LIMITS lookup.
-  const rawPlan = orgRow?.plan;
-  const plan: PlanName =
-    rawPlan === "starter" || rawPlan === "pro" ? rawPlan : "free";
-  const hasFullAnalytics = PLAN_LIMITS[plan].analytics;
+  // normalizePlan degrades unexpected values to Free; access says which cards this plan may see
+  const access = getAnalyticsAccess(normalizePlan(orgRow?.plan));
 
   // Skip AI clustering entirely when locked — no reason to spend OpenAI cost
   // producing a result the person won't see unblurred anyway
-  const clusteredQuestionsPromise = hasFullAnalytics
+  const clusteredQuestionsPromise = access.topics
     ? getTopQuestions(orgId).then((rows) => clusterTopQuestions(rows))
     : Promise.resolve([]);
 
@@ -91,9 +85,16 @@ export default async function AnalyticsRoute() {
     getHandoffRate(orgId),
     getAiResolutionRate(orgId),
     getAnalyticsAvgResponseTime(orgId),
-    getHandoffTrend(orgId, timezone),
-    getAiVsHandoffSplit(orgId),
-    getPeakHours(orgId, timezone),
+    // Locked cards never get real data: skip the query itself, not just the display
+    access.handoffDetail
+      ? getHandoffTrend(orgId, timezone)
+      : Promise.resolve<DailyCountPoint[]>([]),
+    access.handoffDetail
+      ? getAiVsHandoffSplit(orgId)
+      : Promise.resolve({ aiCount: 0, handoffCount: 0 }),
+    access.peakHours
+      ? getPeakHours(orgId, timezone)
+      : Promise.resolve<number[]>([]),
     clusteredQuestionsPromise,
     getChannelBreakdown(orgId),
     getResponseTimeTrend(orgId, timezone),
@@ -139,7 +140,7 @@ export default async function AnalyticsRoute() {
       peakHours={peakHours}
       dailyTrend={dailySeries}
       responseTrend={responseSeries}
-      isAnalyticsLocked={!hasFullAnalytics}
+      access={access}
     />
   );
 }

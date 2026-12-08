@@ -7,7 +7,11 @@ import { fadeUp, staggerContainer } from "@/lib/animations";
 import { hasEnoughTrendData, MIN_ACTIVE_DAYS } from "@/helpers/trend-series";
 import type { QuestionCluster } from "@/lib/ai/cluster";
 import type { DeliveryChannel } from "@/types/chat";
-import type { DailyCountPoint, ResponseTimePoint } from "@/types/analytics";
+import type {
+  AnalyticsAccess,
+  DailyCountPoint,
+  ResponseTimePoint,
+} from "@/types/analytics";
 
 // Dynamic imports — Chart.js is heavy, load after shell renders
 const HandoffInsightCard = dynamic(
@@ -93,8 +97,8 @@ interface AnalyticsPageProps {
   dailyTrend: DailyCountPoint[];
   // Response time trend — one point per day, null where KUN did not reply
   responseTrend: ResponseTimePoint[];
-  // Free plan — blurs/locks HandoffInsightCard, TopQuestionsCard, PeakHoursCard
-  isAnalyticsLocked: boolean;
+  // Which gated cards this plan may see — locked cards get a static preview, never real data
+  access: AnalyticsAccess;
 }
 
 const AnalyticsPage = ({
@@ -110,7 +114,7 @@ const AnalyticsPage = ({
   peakHours,
   dailyTrend,
   responseTrend,
-  isAnalyticsLocked,
+  access,
 }: AnalyticsPageProps) => {
   // Any message in the window? An all-zero series is "no data", not a flat chart
   const hasVolumeData = dailyTrend.some((point) => point.count > 0);
@@ -154,7 +158,7 @@ const AnalyticsPage = ({
               handoffCount={handoffCount}
               handoffRate={handoffRate}
               trend={handoffTrend}
-              locked={isAnalyticsLocked}
+              locked={!access.handoffDetail}
             />
           </div>
           <ChannelBreakdownCard data={channelBreakdown} />
@@ -162,11 +166,8 @@ const AnalyticsPage = ({
 
         {/* ── Row 3: Top questions + Peak hours ── */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <TopQuestionsCard
-            questions={topQuestions}
-            locked={isAnalyticsLocked}
-          />
-          <PeakHoursCard data={peakHours} locked={isAnalyticsLocked} />
+          <TopQuestionsCard questions={topQuestions} locked={!access.topics} />
+          <PeakHoursCard data={peakHours} locked={!access.peakHours} />
         </div>
 
         {/* ── Row 4: Message volume trend + Response time trend ── */}
