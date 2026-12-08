@@ -10,20 +10,26 @@ import { Separator } from "@/components/ui/separator";
 import NavItemRow from "./NavItemRow";
 import { NAV_SECTIONS } from "./constants";
 import { staggerContainer, staggerItem } from "@/lib/animations";
-import type { SubscriptionStatus } from "@/types/billing";
+import { shouldShowUpgradeCard } from "@/helpers/upgrade-card";
+import type { PlanName, SubscriptionStatus } from "@/types/billing";
 
 interface SidebarContentProps {
   onNavClick?: () => void;
   subscriptionStatus: SubscriptionStatus;
+  plan: PlanName;
   orgRole: string;
 }
 
 const SidebarContent = ({
   onNavClick,
   subscriptionStatus,
+  plan,
   orgRole,
 }: SidebarContentProps) => {
   const isAdmin = orgRole === "org:admin";
+
+  // Admin-only AND hidden once the org is already on Pro
+  const showUpgradeCard = shouldShowUpgradeCard(isAdmin, plan);
 
   const { resolvedTheme } = useTheme();
 
@@ -123,8 +129,8 @@ const SidebarContent = ({
 
       <Separator className="bg-(--color-border)" />
 
-      {/* ── CTA card — upgrade prompt, admin only (links to admin-only billing page) ── */}
-      {isAdmin && (
+      {/* ── CTA card — upgrade prompt, admins below Pro only (links to admin-only billing page) ── */}
+      {showUpgradeCard && (
         <div className="p-3 flex-shrink-0">
           <div
             className="relative overflow-hidden rounded-[14px] p-[18px]"

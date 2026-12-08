@@ -6,14 +6,15 @@ import { XIcon } from "lucide-react";
 import { useSidebarStore } from "@/stores/sidebar-store";
 import { fadeIn, slideInLeft } from "@/lib/animations";
 import { SidebarContent } from "./sidebar";
-import type { SubscriptionStatus } from "@/types/billing";
+import type { PlanName, SubscriptionStatus } from "@/types/billing";
 
 interface SidebarProps {
   subscriptionStatus: SubscriptionStatus;
+  plan: PlanName;
   orgRole: string;
 }
 
-const Sidebar = ({ subscriptionStatus, orgRole }: SidebarProps) => {
+const Sidebar = ({ subscriptionStatus, orgRole, plan }: SidebarProps) => {
   const { mobileOpen, closeMobile } = useSidebarStore();
 
   useEffect(() => {
@@ -39,6 +40,7 @@ const Sidebar = ({ subscriptionStatus, orgRole }: SidebarProps) => {
       >
         <SidebarContent
           subscriptionStatus={subscriptionStatus}
+          plan={plan}
           orgRole={orgRole}
         />
       </motion.aside>
@@ -75,6 +77,7 @@ const Sidebar = ({ subscriptionStatus, orgRole }: SidebarProps) => {
                 <SidebarContent
                   onNavClick={closeMobile}
                   subscriptionStatus={subscriptionStatus}
+                  plan={plan}
                   orgRole={orgRole}
                 />
               </motion.aside>

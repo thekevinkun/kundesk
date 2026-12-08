@@ -15,7 +15,7 @@ import { getBotStatus } from "@/lib/db/queries/dashboard";
 import { getBillingData } from "@/lib/db/queries/billing";
 import { getTimezoneDetectionState } from "@/lib/db/queries/org-timezone";
 import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/helpers/format";
-import type { SubscriptionStatus } from "@/types/billing";
+import type { PlanName, SubscriptionStatus } from "@/types/billing";
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -38,9 +38,14 @@ export default async function DashboardLayout({
   // Billing status changes infrequently — server fetch is correct, no polling needed
   // Fallback to "free" if billing query fails — layout must never crash over a badge
   let subscriptionStatus: SubscriptionStatus = "free";
+
+  // Plan decides whether the sidebar upgrade card shows; same safe fallback as above
+  let plan: PlanName = "free";
+
   try {
     const billing = await getBillingData(orgId);
     subscriptionStatus = billing.subscriptionStatus;
+    plan = billing.currentPlan;
   } catch (err) {
     console.error("[dashboard/layout] Failed to fetch billing status:", err);
   }
@@ -101,6 +106,7 @@ export default async function DashboardLayout({
             {/* Pass orgRole so Sidebar can hide admin-only nav items from members */}
             <Sidebar
               subscriptionStatus={subscriptionStatus}
+              plan={plan}
               orgRole={currentOrgRole}
             />
 
