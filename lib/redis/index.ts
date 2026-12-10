@@ -276,13 +276,13 @@ export async function cacheDelete(key: string): Promise<void> {
 
 // Cache read that never throws: if Redis fails or hangs it counts as a MISS, so the caller loads
 // from Neon. Only the cached getters below use it — strict callers keep using cacheGet.
-async function cacheGetOrMiss(key: string): Promise<string | null> {
+export async function cacheGetOrMiss(key: string): Promise<string | null> {
   return redisOrFallback("cache-get", () => cacheGet(key), null);
 }
 
 // Cache write that never throws: the data was already loaded, so a failed write only costs a
 // future cache miss
-async function cacheSetOrSkip(
+export async function cacheSetOrSkip(
   key: string,
   value: string,
   ttlSeconds: number,
@@ -304,6 +304,13 @@ export const CacheKeys = {
   chatbot: (orgId: string) => `kundesk:cache:chatbot:${orgId}`,
   // Keyed by orgId — compiled business profile block (cached by the chat route in a later PR)
   profile: (orgId: string) => `kundesk:cache:profile:${orgId}`,
+  // Topic grouping of customer questions — keyed by org and a fingerprint of the question set
+  // Stores topic labels and positions only, never customer text
+  analyticsTopics: (orgId: string, fingerprint: string) =>
+    `kundesk:cache:analytics:topics:${orgId}:${fingerprint}`,
+  // Short "grouping just failed" marker — stops every page render re-trying a service that is down
+  analyticsTopicsFailed: (orgId: string) =>
+    `kundesk:cache:analytics:topics-failed:${orgId}`,
 } as const;
 
 // Org cache TTL — 5 minutes

@@ -5,15 +5,19 @@ import { motion, AnimatePresence } from "framer-motion";
 import LockedFeatureOverlay from "./LockedFeatureOverlay";
 import { staggerItem } from "@/lib/animations";
 import type { QuestionCluster } from "@/lib/ai/cluster";
+import type { TopicSource } from "@/types/analytics";
 
 interface TopQuestionsCardProps {
   questions: QuestionCluster[];
+  // Only "ai" earns the "Grouped by KUN" badge; anything else is a plain most-asked list
+  source?: TopicSource;
   locked?: boolean;
 }
 
 const TopQuestionsCard = ({
   questions,
   locked = false,
+  source = "ai",
 }: TopQuestionsCardProps) => {
   // Track which cluster is expanded to show example questions
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
@@ -29,14 +33,18 @@ const TopQuestionsCard = ({
             Topik Pertanyaan
           </h2>
           <p className="text-[12px] text-(--color-text-400) mt-0.5">
-            Dikelompokkan berdasarkan makna oleh KUN
+            {source === "ai"
+              ? "Dikelompokkan berdasarkan makna oleh KUN"
+              : "Pertanyaan yang paling sering ditanyakan"}
           </p>
         </div>
 
         {/* AI badge — tells owner this is smart grouping */}
-        <span className="flex items-center gap-1 text-[10.5px] font-semibold text-(--color-brand) bg-(--color-brand-light) border border-(--color-brand-mid) px-2.5 py-1 rounded-full flex-shrink-0">
-          ✦ Grouped by KUN
-        </span>
+        {source === "ai" && (
+          <span className="flex items-center gap-1 text-[10.5px] font-semibold text-(--color-brand) bg-(--color-brand-light) border border-(--color-brand-mid) px-2.5 py-1 rounded-full flex-shrink-0">
+            ✦ Grouped by KUN
+          </span>
+        )}
       </div>
 
       {locked ? (

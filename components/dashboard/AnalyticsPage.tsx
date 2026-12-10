@@ -9,6 +9,7 @@ import type { QuestionCluster } from "@/lib/ai/cluster";
 import type { DeliveryChannel } from "@/types/chat";
 import type {
   AnalyticsAccess,
+  TopicSource,
   DailyCountPoint,
   ResponseTimePoint,
 } from "@/types/analytics";
@@ -89,6 +90,8 @@ interface AnalyticsPageProps {
   handoffTrend: DailyCountPoint[];
   // Top questions
   topQuestions: QuestionCluster[];
+  // Whether the topics were grouped by KUN or are just the most-asked questions
+  topicsSource: TopicSource;
   // Channel breakdown
   channelBreakdown: { channel: DeliveryChannel; count: number }[];
   // Peak hours
@@ -110,6 +113,7 @@ const AnalyticsPage = ({
   handoffCount,
   handoffTrend,
   topQuestions,
+  topicsSource,
   channelBreakdown,
   peakHours,
   dailyTrend,
@@ -166,7 +170,11 @@ const AnalyticsPage = ({
 
         {/* ── Row 3: Top questions + Peak hours ── */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <TopQuestionsCard questions={topQuestions} locked={!access.topics} />
+          <TopQuestionsCard
+            questions={topQuestions}
+            source={topicsSource}
+            locked={!access.topics}
+          />
           <PeakHoursCard data={peakHours} locked={!access.peakHours} />
         </div>
 

@@ -22,3 +22,30 @@ export interface AnalyticsAccess {
   // Messages by hour of day
   peakHours: boolean;
 }
+
+// One topic card row: the label, how many customer messages it covers, a few real examples
+export interface QuestionCluster {
+  topic: string;
+  count: number;
+  examples: string[];
+}
+
+// A frequent customer question with how often it was asked in the window
+export interface QuestionRow {
+  question: string;
+  count: number;
+}
+
+// Which questions (by 0-based position in the canonical order) belong to one topic
+export interface IndexGroup {
+  topic: string;
+  indexes: number[];
+}
+
+// Where the topics came from — the card only claims "grouped by KUN" for "ai"
+export type TopicSource = "ai" | "fallback" | "mock";
+
+export interface TopicsResult {
+  clusters: QuestionCluster[];
+  source: TopicSource;
+}

@@ -26,7 +26,11 @@ import {
   buildDayLabels,
   TREND_WINDOW_DAYS,
 } from "@/helpers/trend-series";
-import type { DailyCountPoint, ResponseTimePoint } from "@/types/analytics";
+import type {
+  DailyCountPoint,
+  ResponseTimePoint,
+  TopicsResult,
+} from "@/types/analytics";
 
 export const metadata: Metadata = {
   title: "Analytics",
@@ -58,14 +62,16 @@ export default async function AnalyticsRoute() {
   // normalizePlan degrades unexpected values to Free; access says which cards this plan may see
   const access = getAnalyticsAccess(normalizePlan(orgRow?.plan));
 
-  // Skip AI clustering entirely when locked — no reason to spend OpenAI cost
-  // producing a result the person won't see unblurred anyway
-  const clusteredQuestionsPromise = access.topics
-    ? getTopQuestions(orgId).then((rows) => clusterTopQuestions(rows))
-    : Promise.resolve([]);
-
   // Owner's timezone — used for all time-grouped queries to show local times in charts
   const timezone = await getOwnerTimezone();
+
+  // Skip the topics work entirely when locked — no reason to spend OpenAI cost
+  // producing a result the person won't see anyway
+  const topicsPromise: Promise<TopicsResult> = access.topics
+    ? getTopQuestions(orgId).then((questionRows) =>
+        clusterTopQuestions(orgId, questionRows),
+      )
+    : Promise.resolve({ clusters: [], source: "ai" });
 
   // All queries in parallel — no query waits for another
   const [
@@ -76,7 +82,7 @@ export default async function AnalyticsRoute() {
     handoffTrend,
     aiVsHandoff,
     peakHours,
-    clusteredQuestions,
+    topicsResult,
     channelBreakdown,
     responseTrend,
     dailyTrend,
@@ -95,7 +101,7 @@ export default async function AnalyticsRoute() {
     access.peakHours
       ? getPeakHours(orgId, timezone)
       : Promise.resolve<number[]>([]),
-    clusteredQuestionsPromise,
+    topicsPromise,
     getChannelBreakdown(orgId),
     getResponseTimeTrend(orgId, timezone),
     getDailyMessageTrend(orgId, timezone),
@@ -135,7 +141,8 @@ export default async function AnalyticsRoute() {
       aiCount={aiVsHandoff.aiCount}
       handoffCount={aiVsHandoff.handoffCount}
       handoffTrend={handoffSeries}
-      topQuestions={clusteredQuestions}
+      topQuestions={topicsResult.clusters}
+      topicsSource={topicsResult.source}
       channelBreakdown={channelBreakdown}
       peakHours={peakHours}
       dailyTrend={dailySeries}
