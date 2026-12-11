@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import AnalyticsKpiStrip from "@/components/dashboard/analytics/AnalyticsKpiStrip";
@@ -7,14 +8,12 @@ import RangeSelector from "@/components/dashboard/analytics/RangeSelector";
 import { fadeUp, staggerContainer } from "@/lib/animations";
 import { hasEnoughTrendData, MIN_ACTIVE_DAYS } from "@/helpers/trend-series";
 import type { AnalyticsRange } from "@/helpers/analytics-range";
-import type { QuestionCluster } from "@/lib/ai/cluster";
 import type { DeliveryChannel } from "@/types/chat";
 import type {
   AnalyticsAccess,
   DailyCountPoint,
-  ResponseTimePoint,
-  TopicSource,
   KpiDeltas,
+  ResponseTimePoint,
 } from "@/types/analytics";
 
 // Dynamic imports — Chart.js is heavy, load after shell renders
@@ -25,17 +24,6 @@ const HandoffInsightCard = dynamic(
     loading: () => (
       <div className="card-base p-6 col-span-2">
         <div className="skeleton rounded-[10px] h-full min-h-[300px]" />
-      </div>
-    ),
-  },
-);
-const TopQuestionsCard = dynamic(
-  () => import("@/components/dashboard/analytics/TopQuestionsCard"),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="card-base p-6">
-        <div className="skeleton rounded-[10px] h-[300px] w-full" />
       </div>
     ),
   },
@@ -96,10 +84,8 @@ interface AnalyticsPageProps {
   aiCount: number;
   handoffCount: number;
   handoffTrend: DailyCountPoint[];
-  // Top questions
-  topQuestions: QuestionCluster[];
-  // Whether the topics were grouped by KUN or are just the most-asked questions
-  topicsSource: TopicSource;
+  // The topics card, rendered on the server so it can stream behind Suspense
+  topicsSlot: ReactNode;
   // Channel breakdown
   channelBreakdown: { channel: DeliveryChannel; count: number }[];
   // Peak hours
@@ -123,8 +109,7 @@ const AnalyticsPage = ({
   aiCount,
   handoffCount,
   handoffTrend,
-  topQuestions,
-  topicsSource,
+  topicsSlot,
   channelBreakdown,
   peakHours,
   dailyTrend,
@@ -190,13 +175,9 @@ const AnalyticsPage = ({
           <ChannelBreakdownCard data={channelBreakdown} />
         </div>
 
-        {/* ── Row 3: Top questions + Peak hours ── */}
+        {/* ── Row 3: Top questions (streamed) + Peak hours ── */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <TopQuestionsCard
-            questions={topQuestions}
-            source={topicsSource}
-            locked={!access.topics}
-          />
+          {topicsSlot}
           <PeakHoursCard data={peakHours} locked={!access.peakHours} />
         </div>
 

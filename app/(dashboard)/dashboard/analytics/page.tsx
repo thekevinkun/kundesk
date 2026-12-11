@@ -1,7 +1,12 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
 import { auth } from "@clerk/nextjs/server";
 import { AnalyticsPage, AccessRestricted } from "@/components/dashboard";
+import TopicsSection from "@/components/dashboard/analytics/TopicsSection";
+import TopQuestionsCard, {
+  TopQuestionsCardSkeleton,
+} from "@/components/dashboard/analytics/TopQuestionsCard";
 import { requireOrg } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { orgs } from "@/lib/db/schema";
@@ -10,12 +15,10 @@ import {
   getAvgResponseMs,
   getHandoffTrend,
   getPeakHours,
-  getTopQuestions,
   getChannelBreakdown,
   getResponseTimeTrend,
 } from "@/lib/db/queries/analytics";
 import { getOwnerTimezone } from "@/lib/timezone";
-import { clusterTopQuestions } from "@/lib/ai/cluster";
 import { getDailyMessageTrend } from "@/lib/db/queries/dashboard";
 import { getAnalyticsAccess, normalizePlan } from "@/helpers/analytics-access";
 import { getAllowedRanges, resolveRange } from "@/helpers/analytics-range";
@@ -31,7 +34,6 @@ import type {
   DailyCountPoint,
   KpiDeltas,
   ResponseTimePoint,
-  TopicsResult,
 } from "@/types/analytics";
 
 export const metadata: Metadata = {
@@ -79,13 +81,17 @@ export default async function AnalyticsRoute({
   // Declared BEFORE anything below that needs it
   const timezone = await getOwnerTimezone();
 
-  // Skip the topics work entirely when locked — no reason to spend OpenAI cost
-  // producing a result the person won't see anyway
-  const topicsPromise: Promise<TopicsResult> = access.topics
-    ? getTopQuestions(orgId, timezone, range).then((questionRows) =>
-        clusterTopQuestions(orgId, questionRows),
-      )
-    : Promise.resolve({ clusters: [], source: "ai" });
+  // The topics card is NOT awaited here: it streams behind Suspense so the model call
+  // never holds up the rest of the page. key={range} makes a new range show the skeleton
+  // right away instead of keeping the old range's topics on screen
+  // A locked plan renders the static preview directly, with no query and no model call
+  const topicsSlot = access.topics ? (
+    <Suspense key={range} fallback={<TopQuestionsCardSkeleton />}>
+      <TopicsSection orgId={orgId} timezone={timezone} range={range} />
+    </Suspense>
+  ) : (
+    <TopQuestionsCard questions={[]} windowDays={range} locked />
+  );
 
   // The previous window only exists to be compared, so only plans with comparison pay for it
   // Response time also needs both windows inside the message retention (not true at 90 days)
@@ -101,7 +107,6 @@ export default async function AnalyticsRoute({
     previousAvgResponseMs,
     handoffTrend,
     peakHours,
-    topicsResult,
     channelBreakdown,
     responseTrend,
     dailyTrend,
@@ -120,7 +125,6 @@ export default async function AnalyticsRoute({
     access.peakHours
       ? getPeakHours(orgId, timezone, range)
       : Promise.resolve<number[]>([]),
-    topicsPromise,
     getChannelBreakdown(orgId, timezone, range),
     getResponseTimeTrend(orgId, timezone, range),
     getDailyMessageTrend(orgId, timezone, range),
@@ -202,8 +206,7 @@ export default async function AnalyticsRoute({
       aiCount={aiCount}
       handoffCount={handoffCount}
       handoffTrend={handoffSeries}
-      topQuestions={topicsResult.clusters}
-      topicsSource={topicsResult.source}
+      topicsSlot={topicsSlot}
       channelBreakdown={channelBreakdown}
       peakHours={peakHours}
       dailyTrend={dailySeries}
