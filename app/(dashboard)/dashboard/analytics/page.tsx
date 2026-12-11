@@ -6,12 +6,9 @@ import { requireOrg } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { orgs } from "@/lib/db/schema";
 import {
-  getTotalConversations,
-  getHandoffRate,
-  getAiResolutionRate,
+  getConversationCounts,
   getAnalyticsAvgResponseTime,
   getHandoffTrend,
-  getAiVsHandoffSplit,
   getPeakHours,
   getTopQuestions,
   getChannelBreakdown,
@@ -21,11 +18,9 @@ import { getOwnerTimezone } from "@/lib/timezone";
 import { clusterTopQuestions } from "@/lib/ai/cluster";
 import { getDailyMessageTrend } from "@/lib/db/queries/dashboard";
 import { getAnalyticsAccess, normalizePlan } from "@/helpers/analytics-access";
-import {
-  alignToDays,
-  buildDayLabels,
-  TREND_WINDOW_DAYS,
-} from "@/helpers/trend-series";
+import { getAllowedRanges, resolveRange } from "@/helpers/analytics-range";
+import { percentOf } from "@/helpers/analytics-stats";
+import { alignToDays, buildDayLabels } from "@/helpers/trend-series";
 import type {
   DailyCountPoint,
   ResponseTimePoint,
@@ -39,7 +34,14 @@ export const metadata: Metadata = {
 // Force dynamic rendering — dashboard data changes frequently
 export const dynamic = "force-dynamic";
 
-export default async function AnalyticsRoute() {
+interface AnalyticsRouteProps {
+  // Next 16: search params arrive as a Promise
+  searchParams: Promise<{ range?: string | string[] }>;
+}
+
+export default async function AnalyticsRoute({
+  searchParams,
+}: AnalyticsRouteProps) {
   // requireOrg — throws if no session, caught by dashboard layout error boundary
   const { orgId } = await requireOrg();
 
@@ -51,8 +53,6 @@ export default async function AnalyticsRoute() {
     return <AccessRestricted featureName="Analytics" />;
   }
 
-  // Plan gate — Free doesn't lose the page entirely, just 3 specific cards
-  // (Handoff insight, Top Questions, Peak Hours). Starter/Pro see everything.
   const [orgRow] = await db
     .select({ plan: orgs.plan })
     .from(orgs)
@@ -60,52 +60,62 @@ export default async function AnalyticsRoute() {
     .limit(1);
 
   // normalizePlan degrades unexpected values to Free; access says which cards this plan may see
-  const access = getAnalyticsAccess(normalizePlan(orgRow?.plan));
+  const plan = normalizePlan(orgRow?.plan);
+  const access = getAnalyticsAccess(plan);
+
+  // The window comes from the URL but the plan has the last word (Free asking for 90 gets 7)
+  const { range: rawRange } = await searchParams;
+  const range = resolveRange(rawRange, plan);
+  const allowedRanges = getAllowedRanges(plan);
 
   // Owner's timezone — used for all time-grouped queries to show local times in charts
+  // Declared BEFORE anything below that needs it
   const timezone = await getOwnerTimezone();
 
   // Skip the topics work entirely when locked — no reason to spend OpenAI cost
   // producing a result the person won't see anyway
   const topicsPromise: Promise<TopicsResult> = access.topics
-    ? getTopQuestions(orgId).then((questionRows) =>
+    ? getTopQuestions(orgId, timezone, range).then((questionRows) =>
         clusterTopQuestions(orgId, questionRows),
       )
     : Promise.resolve({ clusters: [], source: "ai" });
 
   // All queries in parallel — no query waits for another
+  // Locked cards never get real data: skip the query itself, not just the display
   const [
-    totalConversations,
-    handoffRate,
-    resolutionRate,
+    conversationCounts,
     avgResponseTime,
     handoffTrend,
-    aiVsHandoff,
     peakHours,
     topicsResult,
     channelBreakdown,
     responseTrend,
     dailyTrend,
   ] = await Promise.all([
-    getTotalConversations(orgId),
-    getHandoffRate(orgId),
-    getAiResolutionRate(orgId),
-    getAnalyticsAvgResponseTime(orgId),
-    // Locked cards never get real data: skip the query itself, not just the display
+    getConversationCounts(orgId, timezone, range),
+    getAnalyticsAvgResponseTime(orgId, timezone, range),
     access.handoffDetail
-      ? getHandoffTrend(orgId, timezone)
+      ? getHandoffTrend(orgId, timezone, range)
       : Promise.resolve<DailyCountPoint[]>([]),
-    access.handoffDetail
-      ? getAiVsHandoffSplit(orgId)
-      : Promise.resolve({ aiCount: 0, handoffCount: 0 }),
     access.peakHours
-      ? getPeakHours(orgId, timezone)
+      ? getPeakHours(orgId, timezone, range)
       : Promise.resolve<number[]>([]),
     topicsPromise,
-    getChannelBreakdown(orgId),
-    getResponseTimeTrend(orgId, timezone),
-    getDailyMessageTrend(orgId, timezone),
+    getChannelBreakdown(orgId, timezone, range),
+    getResponseTimeTrend(orgId, timezone, range),
+    getDailyMessageTrend(orgId, timezone, range),
   ]);
+
+  // Every conversation KPI comes from one count query, so they can never disagree
+  const { total: totalConversations, handedOff } = conversationCounts;
+  const handoffRate = percentOf(handedOff, totalConversations);
+  const resolutionRate = percentOf(
+    totalConversations - handedOff,
+    totalConversations,
+  );
+  // The handoff rate is a public KPI; the split behind it belongs to the locked card
+  const aiCount = access.handoffDetail ? totalConversations - handedOff : 0;
+  const handoffCount = access.handoffDetail ? handedOff : 0;
 
   // "Today" on the business calendar — the same shifted-clock trick the dashboard uses,
   // so the date getters read the owner's date, not the server's
@@ -113,7 +123,7 @@ export default async function AnalyticsRoute() {
     new Date().toLocaleString("en-US", { timeZone: timezone }),
   );
   // One label per day of the window, oldest first — the SQL only returns days that have rows
-  const dayLabels = buildDayLabels(todayInTz, TREND_WINDOW_DAYS);
+  const dayLabels = buildDayLabels(todayInTz, range);
   // Quiet days become real zeros, so a chart can show them instead of skipping over them
   const dailySeries = alignToDays<DailyCountPoint>(
     dailyTrend,
@@ -134,12 +144,14 @@ export default async function AnalyticsRoute() {
 
   return (
     <AnalyticsPage
+      range={range}
+      allowedRanges={allowedRanges}
       totalConversations={totalConversations}
       resolutionRate={resolutionRate}
       handoffRate={handoffRate}
       avgResponseTime={avgResponseTime}
-      aiCount={aiVsHandoff.aiCount}
-      handoffCount={aiVsHandoff.handoffCount}
+      aiCount={aiCount}
+      handoffCount={handoffCount}
       handoffTrend={handoffSeries}
       topQuestions={topicsResult.clusters}
       topicsSource={topicsResult.source}

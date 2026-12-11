@@ -9,6 +9,8 @@ interface AnalyticsKpiStripProps {
   resolutionRate: number;
   handoffRate: number;
   avgResponseTime: string | null;
+  // Days every number on the strip covers
+  windowDays: number;
 }
 
 const AnalyticsKpiStrip = ({
@@ -16,6 +18,7 @@ const AnalyticsKpiStrip = ({
   resolutionRate,
   handoffRate,
   avgResponseTime,
+  windowDays,
 }: AnalyticsKpiStripProps) => {
   // Runtime values — matched to KPI_CARDS keys
   const values: Record<string, string> = {
@@ -57,6 +60,10 @@ const AnalyticsKpiStrip = ({
             </div>
             <div className="text-[12px] text-(--color-text-500) font-medium leading-tight">
               {card.label}
+            </div>
+            {/* The window every number covers — never leave a metric without its period */}
+            <div className="text-[10.5px] text-(--color-text-400) mt-0.5">
+              {windowDays} hari terakhir
             </div>
           </div>
         </motion.div>

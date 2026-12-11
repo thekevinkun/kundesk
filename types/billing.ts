@@ -17,6 +17,8 @@ export interface PlanLimits {
   embedWidget: boolean;
   whatsapp: boolean;
   analytics: boolean;
+  // Longest Analytics window in days; message-based cards cannot exceed the 90-day retention
+  analyticsWindowDays: number;
   knowledgeEntries: number;
 }
 
@@ -28,6 +30,7 @@ export const PLAN_LIMITS: Record<PlanName, PlanLimits> = {
     embedWidget: false,
     whatsapp: false,
     analytics: false,
+    analyticsWindowDays: 7,
     knowledgeEntries: 50,
   },
   starter: {
@@ -36,6 +39,7 @@ export const PLAN_LIMITS: Record<PlanName, PlanLimits> = {
     embedWidget: true,
     whatsapp: false,
     analytics: true,
+    analyticsWindowDays: 30,
     knowledgeEntries: 300,
   },
   pro: {
@@ -44,6 +48,7 @@ export const PLAN_LIMITS: Record<PlanName, PlanLimits> = {
     embedWidget: true,
     whatsapp: true,
     analytics: true,
+    analyticsWindowDays: 90,
     knowledgeEntries: 1000,
   },
 };

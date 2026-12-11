@@ -86,7 +86,7 @@ export function getHandoffInsightCopy(handoffRate: number): {
     return {
       headline: "KUN menangani semua percakapan",
       detail:
-        "Tidak ada pelanggan yang meminta bantuan admin bulan ini. KUN bekerja sangat baik.",
+        "Tidak ada pelanggan yang meminta bantuan admin pada periode ini. KUN bekerja sangat baik.",
       sentiment: "good",
     };
   }

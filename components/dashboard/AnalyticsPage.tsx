@@ -3,15 +3,17 @@
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import AnalyticsKpiStrip from "@/components/dashboard/analytics/AnalyticsKpiStrip";
+import RangeSelector from "@/components/dashboard/analytics/RangeSelector";
 import { fadeUp, staggerContainer } from "@/lib/animations";
 import { hasEnoughTrendData, MIN_ACTIVE_DAYS } from "@/helpers/trend-series";
+import type { AnalyticsRange } from "@/helpers/analytics-range";
 import type { QuestionCluster } from "@/lib/ai/cluster";
 import type { DeliveryChannel } from "@/types/chat";
 import type {
   AnalyticsAccess,
-  TopicSource,
   DailyCountPoint,
   ResponseTimePoint,
+  TopicSource,
 } from "@/types/analytics";
 
 // Dynamic imports — Chart.js is heavy, load after shell renders
@@ -79,6 +81,9 @@ const ResponseTrendChart = dynamic(
 
 // ── All data types passed from the Server Component ──
 interface AnalyticsPageProps {
+  // Window every number on the page covers, and the windows this plan may pick
+  range: AnalyticsRange;
+  allowedRanges: AnalyticsRange[];
   // KPI strip
   totalConversations: number;
   resolutionRate: number;
@@ -105,6 +110,8 @@ interface AnalyticsPageProps {
 }
 
 const AnalyticsPage = ({
+  range,
+  allowedRanges,
   totalConversations,
   resolutionRate,
   handoffRate,
@@ -129,15 +136,23 @@ const AnalyticsPage = ({
 
   return (
     <motion.div variants={fadeUp} initial="hidden" animate="visible">
-      {/* Page header */}
-      <div className="mb-6">
-        <h1 className="text-[24px] font-extrabold tracking-[-0.03em] text-(--color-text-900) leading-tight">
-          Analytics
-        </h1>
-        <p className="text-[13px] max-w-sm sm:max-w-full text-(--color-text-500) mt-1">
-          Pahami bagaimana pelanggan berinteraksi dengan bisnis kamu melalui
-          KUN.
-        </p>
+      {/* Page header + range selector */}
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-[24px] font-extrabold tracking-[-0.03em] text-(--color-text-900) leading-tight">
+            Analytics
+          </h1>
+          <p className="text-[13px] max-w-sm sm:max-w-full text-(--color-text-500) mt-1">
+            Pahami bagaimana pelanggan berinteraksi dengan bisnis kamu melalui
+            KUN.
+          </p>
+        </div>
+        <div className="flex flex-col items-start gap-1.5 sm:items-end">
+          <RangeSelector range={range} allowedRanges={allowedRanges} />
+          <p className="text-[11.5px] text-(--color-text-400)">
+            Data {range} hari terakhir · waktu bisnis
+          </p>
+        </div>
       </div>
 
       <motion.div
@@ -152,6 +167,7 @@ const AnalyticsPage = ({
           resolutionRate={resolutionRate}
           handoffRate={handoffRate}
           avgResponseTime={avgResponseTime}
+          windowDays={range}
         />
 
         {/* ── Row 2: Handoff insight (wide) + Channel breakdown ── */}
@@ -163,6 +179,7 @@ const AnalyticsPage = ({
               handoffRate={handoffRate}
               trend={handoffTrend}
               locked={!access.handoffDetail}
+              windowDays={range}
             />
           </div>
           <ChannelBreakdownCard data={channelBreakdown} />
@@ -187,19 +204,19 @@ const AnalyticsPage = ({
                 Volume Pesan
               </h2>
               <p className="text-[12px] text-(--color-text-400) mt-0.5">
-                Total pesan harian — 30 hari terakhir
+                Total pesan harian — {range} hari terakhir
               </p>
             </div>
             {hasVolumeData ? (
               <DailyBarChart
                 data={dailyTrend}
                 unit="pesan"
-                ariaLabel="Grafik batang jumlah pesan pelanggan per hari, 30 hari terakhir"
+                ariaLabel={`Grafik batang jumlah pesan pelanggan per hari, ${range} hari terakhir`}
               />
             ) : (
               <div className="h-[140px] flex items-center justify-center">
                 <p className="text-[12px] text-(--color-text-400)">
-                  Belum ada data pesan
+                  Belum ada pesan dalam {range} hari terakhir
                 </p>
               </div>
             )}

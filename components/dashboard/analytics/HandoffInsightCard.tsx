@@ -24,6 +24,8 @@ interface HandoffInsightCardProps {
   handoffRate: number;
   trend: DailyCountPoint[];
   locked?: boolean;
+  // Days the trend covers — drives the title, the empty text and the screen-reader label
+  windowDays: number;
 }
 
 // ── Inner donut — AI vs Handoff split ──
@@ -127,6 +129,7 @@ const HandoffInsightCard = ({
   handoffRate,
   trend,
   locked = false,
+  windowDays,
 }: HandoffInsightCardProps) => {
   const insight = getHandoffInsightCopy(handoffRate);
   const sentiment = SENTIMENT_COLORS[insight.sentiment];
@@ -198,19 +201,19 @@ const HandoffInsightCard = ({
 
                 {/* Handoff trend line — 30 days */}
                 <p className="text-[11px] text-(--color-text-400) mb-2 font-medium uppercase tracking-wider">
-                  Tren Handoff 30 Hari
+                  Tren Handoff {windowDays} Hari.
                 </p>
                 {trend.some((point) => point.count > 0) ? (
                   <HandoffTrendBars
                     data={trend}
                     unit="handoff"
                     color="#f87171"
-                    ariaLabel="Grafik batang jumlah handoff per hari, 30 hari terakhir"
+                    ariaLabel={`Grafik batang jumlah handoff per hari, ${windowDays} hari terakhir`}
                   />
                 ) : (
                   <div className="h-[140px] flex items-center justify-center">
                     <p className="text-[12px] text-(--color-text-400)">
-                      Tidak ada handoff dalam 30 hari terakhir
+                      Tidak ada handoff dalam {windowDays} hari terakhir
                     </p>
                   </div>
                 )}

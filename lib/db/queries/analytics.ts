@@ -1,78 +1,54 @@
 // Analytics queries — deeper than dashboard overview
 // All queries scoped to orgId first — tenant isolation, never skip
 // Called in parallel from analytics page via Promise.all
-// timezone param: IANA timezone string e.g. "Asia/Makassar" (WIB UTC+7)
+// timezone param: IANA timezone string e.g. "Asia/Makassar"
+// days param: window length ending today in business time (1 = today only)
 // Time-grouped queries use CTEs to pre-compute local timestamps — avoids PostgreSQL
 // GROUP BY parameter mismatch error when using AT TIME ZONE with parameterized values
 
-import { eq, and, count, sql } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { messages, conversations } from "@/lib/db/schema";
+import { messages } from "@/lib/db/schema";
 import type { DeliveryChannel } from "@/types/chat";
 
-// ── KPI: Total conversations ──
-export async function getTotalConversations(orgId: string): Promise<number> {
-  const [result] = await db
-    .select({ total: count() })
-    .from(conversations)
-    .where(eq(conversations.orgId, orgId));
-
-  return result?.total ?? 0;
+// First instant of the window as a naive-UTC timestamp — comparable with created_at,
+// which is stored as UTC without a time zone (same convention as the other queries here)
+// "Today" and the day boundaries come from the business timezone, so midnight is right
+function windowStart(timezone: string, days: number) {
+  // Programming-error guard: the page always passes a value from resolveRange
+  if (!Number.isInteger(days) || days < 1 || days > 366) {
+    throw new Error(`Invalid analytics window: ${days}`);
+  }
+  return sql`timezone('UTC', timezone(${timezone}, DATE_TRUNC('day', timezone(${timezone}, now())) - make_interval(days => ${days - 1}::int)))`;
 }
 
-// ── KPI: Handoff rate ──
-export async function getHandoffRate(orgId: string): Promise<number> {
-  const [totalResult, handoffResult] = await Promise.all([
-    db
-      .select({ total: count() })
-      .from(conversations)
-      .where(eq(conversations.orgId, orgId)),
-    db
-      .select({ total: count() })
-      .from(conversations)
-      .where(
-        and(
-          eq(conversations.orgId, orgId),
-          eq(conversations.wasHandedOff, true),
-        ),
-      ),
-  ]);
+// ── Conversation counts in the window — one query feeds every conversation KPI ──
+// total = conversations STARTED in the window; handedOff = those that ever asked for staff
+export async function getConversationCounts(
+  orgId: string,
+  timezone: string,
+  days: number,
+): Promise<{ total: number; handedOff: number }> {
+  const result = await db.execute<{ total: number; handed_off: number }>(
+    sql`
+      SELECT
+        COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE was_handed_off = true)::int AS handed_off
+      FROM conversations
+      WHERE org_id = ${orgId}
+        AND created_at >= ${windowStart(timezone, days)}
+    `,
+  );
 
-  const total = totalResult[0]?.total ?? 0;
-  const handoffs = handoffResult[0]?.total ?? 0;
-
-  if (total === 0) return 0;
-  return Math.round((handoffs / total) * 1000) / 10;
+  const row = result.rows[0];
+  return { total: row?.total ?? 0, handedOff: row?.handed_off ?? 0 };
 }
 
-// ── KPI: AI resolution rate ──
-export async function getAiResolutionRate(orgId: string): Promise<number> {
-  const [totalResult, resolvedResult] = await Promise.all([
-    db
-      .select({ total: count() })
-      .from(conversations)
-      .where(eq(conversations.orgId, orgId)),
-    db
-      .select({ total: count() })
-      .from(conversations)
-      .where(
-        and(
-          eq(conversations.orgId, orgId),
-          eq(conversations.wasHandedOff, false),
-        ),
-      ),
-  ]);
-
-  const total = totalResult[0]?.total ?? 0;
-  const resolved = resolvedResult[0]?.total ?? 0;
-
-  if (total === 0) return 0;
-  return Math.round((resolved / total) * 1000) / 10;
-}
-
-// ── KPI: Avg response time ──
+// ── KPI: Avg response time in the window ──
 export async function getAnalyticsAvgResponseTime(
   orgId: string,
+  timezone: string,
+  days: number,
 ): Promise<string | null> {
   const [result] = await db
     .select({
@@ -84,6 +60,7 @@ export async function getAnalyticsAvgResponseTime(
         eq(messages.orgId, orgId),
         // NULL responseTimeMs on user/human_agent rows — AVG ignores NULLs automatically
         eq(messages.role, "assistant"),
+        sql`${messages.createdAt} >= ${windowStart(timezone, days)}`,
       ),
     );
 
@@ -92,11 +69,13 @@ export async function getAnalyticsAvgResponseTime(
   return `${(avgMs / 1000).toFixed(1)}s`;
 }
 
-// ── Handoff trend — daily handoff count over last 30 days in owner's local timezone ──
+// ── Handoff trend — daily handoff count over the window in owner's local timezone ──
+// Bucketed by the day the CONVERSATION started, not the day the handoff happened
 // CTE pre-computes local_day once — avoids GROUP BY parameter mismatch
 export async function getHandoffTrend(
   orgId: string,
   timezone: string,
+  days: number,
 ): Promise<{ date: string; count: number }[]> {
   const result = await db.execute<{ date: string; count: number }>(
     sql`
@@ -113,7 +92,7 @@ export async function getHandoffTrend(
         COUNT(*)::int AS count
       FROM local_convos
       WHERE local_day >= DATE_TRUNC('day', timezone(${timezone}, now()))
-        - INTERVAL '29 days'
+        - make_interval(days => ${days - 1}::int)
         AND local_day <= DATE_TRUNC('day', timezone(${timezone}, now()))
       GROUP BY local_day
       ORDER BY local_day ASC
@@ -123,45 +102,20 @@ export async function getHandoffTrend(
   return result.rows as { date: string; count: number }[];
 }
 
-// ── AI vs handoff split — for donut chart ──
-// No timezone needed — not time-windowed
-export async function getAiVsHandoffSplit(orgId: string): Promise<{
-  aiCount: number;
-  handoffCount: number;
-}> {
-  const [aiResult, handoffResult] = await Promise.all([
-    db
-      .select({ total: count() })
-      .from(conversations)
-      .where(
-        and(
-          eq(conversations.orgId, orgId),
-          eq(conversations.wasHandedOff, false),
-        ),
-      ),
-    db
-      .select({ total: count() })
-      .from(conversations)
-      .where(
-        and(
-          eq(conversations.orgId, orgId),
-          eq(conversations.wasHandedOff, true),
-        ),
-      ),
-  ]);
-
-  return {
-    aiCount: aiResult[0]?.total ?? 0,
-    handoffCount: handoffResult[0]?.total ?? 0,
-  };
-}
-
 // ── Peak hours — message volume grouped by local hour, not UTC hour ──
+// days omitted = every message still stored (the dashboard's hourly view relies on this)
 // CTE pre-computes local_hour once — avoids GROUP BY parameter mismatch
 export async function getPeakHours(
   orgId: string,
   timezone: string,
+  days?: number,
 ): Promise<number[]> {
+  // Empty fragment when no window is requested
+  const windowFilter =
+    days === undefined
+      ? sql``
+      : sql`AND created_at >= ${windowStart(timezone, days)}`;
+
   const result = await db.execute<{ hour: number; count: number }>(
     sql`
       WITH local_msgs AS (
@@ -171,6 +125,7 @@ export async function getPeakHours(
         WHERE
           org_id = ${orgId}
           AND role = 'user'
+          ${windowFilter}
       )
       SELECT
         hour,
@@ -189,10 +144,11 @@ export async function getPeakHours(
   return hours;
 }
 
-// ── Top questions — most frequent user messages ──
-// No timezone needed — groups by content, not time
+// ── Top questions — most frequent user messages in the window ──
 export async function getTopQuestions(
   orgId: string,
+  timezone: string,
+  days: number,
 ): Promise<{ question: string; count: number }[]> {
   const result = await db.execute<{ question: string; count: number }>(
     sql`
@@ -203,6 +159,7 @@ export async function getTopQuestions(
       WHERE
         ${messages.orgId} = ${orgId}
         AND ${messages.role} = 'user'
+        AND ${messages.createdAt} >= ${windowStart(timezone, days)}
         AND LENGTH(TRIM(${messages.content})) >= 5
         AND LENGTH(TRIM(${messages.content})) <= 200
       GROUP BY LOWER(TRIM(${messages.content}))
@@ -217,10 +174,11 @@ export async function getTopQuestions(
   }));
 }
 
-// ── Channel breakdown — conversations per delivery channel ──
-// No timezone needed — not time-windowed
+// ── Channel breakdown — conversations started in the window per delivery channel ──
 export async function getChannelBreakdown(
   orgId: string,
+  timezone: string,
+  days: number,
 ): Promise<{ channel: DeliveryChannel; count: number }[]> {
   const result = await db.execute<{
     channel: DeliveryChannel;
@@ -228,11 +186,12 @@ export async function getChannelBreakdown(
   }>(
     sql`
       SELECT
-        ${conversations.deliveryChannel} AS channel,
+        delivery_channel AS channel,
         COUNT(*)::int AS count
-      FROM ${conversations}
-      WHERE ${conversations.orgId} = ${orgId}
-      GROUP BY ${conversations.deliveryChannel}
+      FROM conversations
+      WHERE org_id = ${orgId}
+        AND created_at >= ${windowStart(timezone, days)}
+      GROUP BY delivery_channel
       ORDER BY count DESC
     `,
   );
@@ -240,11 +199,12 @@ export async function getChannelBreakdown(
   return result.rows as { channel: DeliveryChannel; count: number }[];
 }
 
-// ── Response time trend — daily avg over last 30 days in owner's local timezone ──
+// ── Response time trend — daily avg over the window in owner's local timezone ──
 // CTE pre-computes local_day once — avoids GROUP BY parameter mismatch
 export async function getResponseTimeTrend(
   orgId: string,
   timezone: string,
+  days: number,
 ): Promise<{ date: string; avgMs: number }[]> {
   const result = await db.execute<{ date: string; avg_ms: number }>(
     sql`
@@ -263,7 +223,7 @@ export async function getResponseTimeTrend(
         AVG(response_time_ms)::float AS avg_ms
       FROM local_msgs
       WHERE local_day >= DATE_TRUNC('day', timezone(${timezone}, now()))
-        - INTERVAL '29 days'
+        - make_interval(days => ${days - 1}::int)
         AND local_day <= DATE_TRUNC('day', timezone(${timezone}, now()))
       GROUP BY local_day
       ORDER BY local_day ASC

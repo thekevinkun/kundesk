@@ -4,10 +4,6 @@
 // Fewer active days than this is a dot cloud, not a trend — charts show "belum cukup data"
 export const MIN_ACTIVE_DAYS = 3;
 
-// Days the Analytics trend charts show — keep equal to the INTERVAL '29 days' inside the
-// trend queries until PR C replaces both with one window parameter
-export const TREND_WINDOW_DAYS = 30;
-
 // Two-digit padding for DD/MM labels
 function pad(value: number): string {
   // "7" becomes "07"

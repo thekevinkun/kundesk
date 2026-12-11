@@ -185,6 +185,7 @@ export async function getUniqueVisitors(orgId: string): Promise<number> {
 export async function getDailyMessageTrend(
   orgId: string,
   timezone: string,
+  days: number = 30,
 ): Promise<{ date: string; count: number }[]> {
   const result = await db.execute<{ date: string; count: number }>(
     sql`
@@ -200,7 +201,7 @@ export async function getDailyMessageTrend(
         COUNT(*)::int AS count
       FROM local_msgs
       WHERE local_day >= DATE_TRUNC('day', timezone(${timezone}, now()))
-        - INTERVAL '29 days'
+        - make_interval(days => ${days - 1}::int)
         AND local_day <= DATE_TRUNC('day', timezone(${timezone}, now()))
       GROUP BY local_day
       ORDER BY local_day ASC
