@@ -132,3 +132,21 @@ export const SENTIMENT_COLORS = {
     icon: "✕",
   },
 } as const;
+
+// ── Delta chip styling — how a change versus the previous period looks on a KPI card ──
+export const DELTA_TONE_STYLES = {
+  good: "badge-success",
+  bad: "badge-danger",
+  neutral:
+    "bg-(--color-bg-page) border border-(--color-border) text-(--color-text-500)",
+} as const;
+
+// Arrow shown inside the chip — decorative, the screen-reader text carries the meaning
+export const DELTA_ARROWS = { up: "▲", down: "▼", flat: "•" } as const;
+
+// Spoken direction for screen readers
+export const DELTA_SPOKEN = {
+  up: "naik",
+  down: "turun",
+  flat: "tidak berubah",
+} as const;

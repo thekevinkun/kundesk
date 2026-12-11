@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { percentOf } from "./analytics-stats";
+import { formatResponseTime, percentOf } from "./analytics-stats";
 
 describe("percentOf", () => {
   it("rounds to one decimal", () => {
@@ -16,5 +16,16 @@ describe("percentOf", () => {
   it("never leaves 0 to 100", () => {
     expect(percentOf(5, 3)).toBe(100);
     expect(percentOf(-1, 3)).toBe(0);
+  });
+});
+
+describe("formatResponseTime", () => {
+  it("shows seconds with one decimal", () => {
+    expect(formatResponseTime(2140)).toBe("2.1s");
+    expect(formatResponseTime(960)).toBe("1.0s");
+  });
+
+  it("is null when there is no reading", () => {
+    expect(formatResponseTime(null)).toBeNull();
   });
 });

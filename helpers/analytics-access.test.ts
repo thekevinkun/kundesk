@@ -22,16 +22,22 @@ describe("normalizePlan", () => {
 });
 
 describe("getAnalyticsAccess", () => {
-  it("locks every gated card on Free", () => {
+  it("locks every gated card and the comparison on Free", () => {
     expect(getAnalyticsAccess("free")).toEqual({
       handoffDetail: false,
       topics: false,
       peakHours: false,
+      comparison: false,
     });
   });
 
-  it("unlocks every card on Starter and Pro", () => {
-    const open = { handoffDetail: true, topics: true, peakHours: true };
+  it("unlocks everything on Starter and Pro", () => {
+    const open = {
+      handoffDetail: true,
+      topics: true,
+      peakHours: true,
+      comparison: true,
+    };
     expect(getAnalyticsAccess("starter")).toEqual(open);
     expect(getAnalyticsAccess("pro")).toEqual(open);
   });

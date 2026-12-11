@@ -6,3 +6,9 @@ export function percentOf(part: number, total: number): number {
   const raw = Math.round((part / total) * 1000) / 10;
   return Math.min(100, Math.max(0, raw));
 }
+
+// Response time for display: "2.1s", or null when there is no reading yet
+export function formatResponseTime(ms: number | null): string | null {
+  if (ms === null) return null;
+  return `${(ms / 1000).toFixed(1)}s`;
+}

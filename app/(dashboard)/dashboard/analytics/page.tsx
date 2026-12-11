@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { orgs } from "@/lib/db/schema";
 import {
   getConversationCounts,
-  getAnalyticsAvgResponseTime,
+  getAvgResponseMs,
   getHandoffTrend,
   getPeakHours,
   getTopQuestions,
@@ -19,10 +19,17 @@ import { clusterTopQuestions } from "@/lib/ai/cluster";
 import { getDailyMessageTrend } from "@/lib/db/queries/dashboard";
 import { getAnalyticsAccess, normalizePlan } from "@/helpers/analytics-access";
 import { getAllowedRanges, resolveRange } from "@/helpers/analytics-range";
-import { percentOf } from "@/helpers/analytics-stats";
+import { formatResponseTime, percentOf } from "@/helpers/analytics-stats";
+import {
+  canCompareMessageWindows,
+  compareCounts,
+  compareDurations,
+  compareRates,
+} from "@/helpers/analytics-compare";
 import { alignToDays, buildDayLabels } from "@/helpers/trend-series";
 import type {
   DailyCountPoint,
+  KpiDeltas,
   ResponseTimePoint,
   TopicsResult,
 } from "@/types/analytics";
@@ -80,11 +87,18 @@ export default async function AnalyticsRoute({
       )
     : Promise.resolve({ clusters: [], source: "ai" });
 
+  // The previous window only exists to be compared, so only plans with comparison pay for it
+  // Response time also needs both windows inside the message retention (not true at 90 days)
+  const compareConversations = access.comparison;
+  const compareResponse = access.comparison && canCompareMessageWindows(range);
+
   // All queries in parallel — no query waits for another
   // Locked cards never get real data: skip the query itself, not just the display
   const [
     conversationCounts,
-    avgResponseTime,
+    previousCounts,
+    avgResponseMs,
+    previousAvgResponseMs,
     handoffTrend,
     peakHours,
     topicsResult,
@@ -93,7 +107,13 @@ export default async function AnalyticsRoute({
     dailyTrend,
   ] = await Promise.all([
     getConversationCounts(orgId, timezone, range),
-    getAnalyticsAvgResponseTime(orgId, timezone, range),
+    compareConversations
+      ? getConversationCounts(orgId, timezone, range, true)
+      : Promise.resolve(null),
+    getAvgResponseMs(orgId, timezone, range),
+    compareResponse
+      ? getAvgResponseMs(orgId, timezone, range, true)
+      : Promise.resolve(null),
     access.handoffDetail
       ? getHandoffTrend(orgId, timezone, range)
       : Promise.resolve<DailyCountPoint[]>([]),
@@ -116,6 +136,34 @@ export default async function AnalyticsRoute({
   // The handoff rate is a public KPI; the split behind it belongs to the locked card
   const aiCount = access.handoffDetail ? totalConversations - handedOff : 0;
   const handoffCount = access.handoffDetail ? handedOff : 0;
+
+  // Change versus the previous window — null wherever there is no fair comparison
+  const previousHandedOff = previousCounts?.handedOff ?? 0;
+  const previousTotal = previousCounts?.total ?? 0;
+  const deltas: KpiDeltas = {
+    totalConversations: previousCounts
+      ? compareCounts(totalConversations, previousTotal)
+      : null,
+    resolutionRate: previousCounts
+      ? compareRates(
+          resolutionRate,
+          percentOf(previousTotal - previousHandedOff, previousTotal),
+          totalConversations,
+          previousTotal,
+          true,
+        )
+      : null,
+    handoffRate: previousCounts
+      ? compareRates(
+          handoffRate,
+          percentOf(previousHandedOff, previousTotal),
+          totalConversations,
+          previousTotal,
+          false,
+        )
+      : null,
+    avgResponseTime: compareDurations(avgResponseMs, previousAvgResponseMs),
+  };
 
   // "Today" on the business calendar — the same shifted-clock trick the dashboard uses,
   // so the date getters read the owner's date, not the server's
@@ -149,7 +197,8 @@ export default async function AnalyticsRoute({
       totalConversations={totalConversations}
       resolutionRate={resolutionRate}
       handoffRate={handoffRate}
-      avgResponseTime={avgResponseTime}
+      avgResponseTime={formatResponseTime(avgResponseMs)}
+      deltas={deltas}
       aiCount={aiCount}
       handoffCount={handoffCount}
       handoffTrend={handoffSeries}

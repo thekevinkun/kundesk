@@ -14,6 +14,7 @@ import type {
   DailyCountPoint,
   ResponseTimePoint,
   TopicSource,
+  KpiDeltas,
 } from "@/types/analytics";
 
 // Dynamic imports — Chart.js is heavy, load after shell renders
@@ -89,6 +90,8 @@ interface AnalyticsPageProps {
   resolutionRate: number;
   handoffRate: number;
   avgResponseTime: string | null;
+  // Change versus the previous window per KPI card; null where no fair comparison exists
+  deltas: KpiDeltas;
   // Handoff insight
   aiCount: number;
   handoffCount: number;
@@ -116,6 +119,7 @@ const AnalyticsPage = ({
   resolutionRate,
   handoffRate,
   avgResponseTime,
+  deltas,
   aiCount,
   handoffCount,
   handoffTrend,
@@ -167,6 +171,7 @@ const AnalyticsPage = ({
           resolutionRate={resolutionRate}
           handoffRate={handoffRate}
           avgResponseTime={avgResponseTime}
+          deltas={deltas}
           windowDays={range}
         />
 

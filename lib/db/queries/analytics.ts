@@ -22,12 +22,20 @@ function windowStart(timezone: string, days: number) {
   return sql`timezone('UTC', timezone(${timezone}, DATE_TRUNC('day', timezone(${timezone}, now())) - make_interval(days => ${days - 1}::int)))`;
 }
 
+// created_at filter for the window; previous = the equally long window right before it
+// (current: today and the days-1 days before; previous: the days days before that)
+function windowFilter(timezone: string, days: number, previous: boolean) {
+  if (!previous) return sql`created_at >= ${windowStart(timezone, days)}`;
+  return sql`created_at >= ${windowStart(timezone, days * 2)} AND created_at < ${windowStart(timezone, days)}`;
+}
+
 // ── Conversation counts in the window — one query feeds every conversation KPI ──
 // total = conversations STARTED in the window; handedOff = those that ever asked for staff
 export async function getConversationCounts(
   orgId: string,
   timezone: string,
   days: number,
+  previous: boolean = false,
 ): Promise<{ total: number; handedOff: number }> {
   const result = await db.execute<{ total: number; handed_off: number }>(
     sql`
@@ -36,7 +44,7 @@ export async function getConversationCounts(
         COUNT(*) FILTER (WHERE was_handed_off = true)::int AS handed_off
       FROM conversations
       WHERE org_id = ${orgId}
-        AND created_at >= ${windowStart(timezone, days)}
+        AND ${windowFilter(timezone, days, previous)}
     `,
   );
 
@@ -44,12 +52,13 @@ export async function getConversationCounts(
   return { total: row?.total ?? 0, handedOff: row?.handed_off ?? 0 };
 }
 
-// ── KPI: Avg response time in the window ──
-export async function getAnalyticsAvgResponseTime(
+// ── KPI: Avg response time in the window, in milliseconds (null = no reply in the window) ──
+export async function getAvgResponseMs(
   orgId: string,
   timezone: string,
   days: number,
-): Promise<string | null> {
+  previous: boolean = false,
+): Promise<number | null> {
   const [result] = await db
     .select({
       avgMs: sql<number>`AVG(${messages.responseTimeMs})::float`,
@@ -60,13 +69,13 @@ export async function getAnalyticsAvgResponseTime(
         eq(messages.orgId, orgId),
         // NULL responseTimeMs on user/human_agent rows — AVG ignores NULLs automatically
         eq(messages.role, "assistant"),
-        sql`${messages.createdAt} >= ${windowStart(timezone, days)}`,
+        sql`${windowFilter(timezone, days, previous)}`,
       ),
     );
 
   const avgMs = result?.avgMs;
   if (avgMs == null) return null;
-  return `${(avgMs / 1000).toFixed(1)}s`;
+  return Math.round(avgMs);
 }
 
 // ── Handoff trend — daily handoff count over the window in owner's local timezone ──
@@ -111,7 +120,7 @@ export async function getPeakHours(
   days?: number,
 ): Promise<number[]> {
   // Empty fragment when no window is requested
-  const windowFilter =
+  const windowCondition =
     days === undefined
       ? sql``
       : sql`AND created_at >= ${windowStart(timezone, days)}`;
@@ -125,7 +134,7 @@ export async function getPeakHours(
         WHERE
           org_id = ${orgId}
           AND role = 'user'
-          ${windowFilter}
+          ${windowCondition}
       )
       SELECT
         hour,

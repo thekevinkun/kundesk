@@ -21,6 +21,8 @@ export interface AnalyticsAccess {
   topics: boolean;
   // Messages by hour of day
   peakHours: boolean;
+  // Change versus the previous period on the KPI cards
+  comparison: boolean;
 }
 
 // One topic card row: the label, how many customer messages it covers, a few real examples
@@ -49,3 +51,22 @@ export interface TopicsResult {
   clusters: QuestionCluster[];
   source: TopicSource;
 }
+
+// The four KPI cards that can show a change versus the previous period
+export type KpiKey =
+  | "totalConversations"
+  | "resolutionRate"
+  | "handoffRate"
+  | "avgResponseTime";
+
+// A change versus the previous period, ready to show on a card
+export interface KpiDelta {
+  // Signed text such as "+20%" or "−8,3 poin"
+  text: string;
+  direction: "up" | "down" | "flat";
+  // Whether the move is good or bad for the owner; neutral when neither (e.g. volume)
+  tone: "good" | "bad" | "neutral";
+}
+
+// One entry per KPI card; null means there is no fair comparison to show
+export type KpiDeltas = Record<KpiKey, KpiDelta | null>;
