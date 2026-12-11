@@ -150,3 +150,7 @@ export const DELTA_SPOKEN = {
   down: "turun",
   flat: "tidak berubah",
 } as const;
+
+// ── Heatmap shading — how much of the brand color each intensity level mixes in ──
+// Index = level from intensityLevel(): 0 means empty and gets the card background instead
+export const HEATMAP_LEVEL_MIX = [0, 22, 42, 68, 100] as const;

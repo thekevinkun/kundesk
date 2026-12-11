@@ -10,6 +10,7 @@ import { eq, and, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { messages } from "@/lib/db/schema";
 import type { DeliveryChannel } from "@/types/chat";
+import type { HeatmapRow } from "@/types/analytics";
 
 // First instant of the window as a naive-UTC timestamp — comparable with created_at,
 // which is stored as UTC without a time zone (same convention as the other queries here)
@@ -243,4 +244,33 @@ export async function getResponseTimeTrend(
     date: row.date,
     avgMs: Math.round(row.avg_ms),
   }));
+}
+
+// ── Activity heatmap — customer messages per weekday and local hour in the window ──
+// dow is the ISO weekday (1 = Monday ... 7 = Sunday); helpers/activity-heatmap.ts lays rows on the grid
+// CTE pre-computes dow and hour once — avoids GROUP BY parameter mismatch
+export async function getActivityHeatmap(
+  orgId: string,
+  timezone: string,
+  days: number,
+): Promise<HeatmapRow[]> {
+  const result = await db.execute<{ dow: number; hour: number; count: number }>(
+    sql`
+      WITH local_msgs AS (
+        SELECT
+          EXTRACT(ISODOW FROM timezone(${timezone}, created_at AT TIME ZONE 'UTC'))::int AS dow,
+          EXTRACT(HOUR FROM timezone(${timezone}, created_at AT TIME ZONE 'UTC'))::int AS hour
+        FROM messages
+        WHERE
+          org_id = ${orgId}
+          AND role = 'user'
+          AND created_at >= ${windowStart(timezone, days)}
+      )
+      SELECT dow, hour, COUNT(*)::int AS count
+      FROM local_msgs
+      GROUP BY dow, hour
+    `,
+  );
+
+  return result.rows as HeatmapRow[];
 }

@@ -14,7 +14,7 @@ import {
   getConversationCounts,
   getAvgResponseMs,
   getHandoffTrend,
-  getPeakHours,
+  getActivityHeatmap,
   getChannelBreakdown,
   getResponseTimeTrend,
 } from "@/lib/db/queries/analytics";
@@ -29,9 +29,11 @@ import {
   compareDurations,
   compareRates,
 } from "@/helpers/analytics-compare";
+import { buildHeatmap } from "@/helpers/activity-heatmap";
 import { alignToDays, buildDayLabels } from "@/helpers/trend-series";
 import type {
   DailyCountPoint,
+  HeatmapRow,
   KpiDeltas,
   ResponseTimePoint,
 } from "@/types/analytics";
@@ -106,7 +108,7 @@ export default async function AnalyticsRoute({
     avgResponseMs,
     previousAvgResponseMs,
     handoffTrend,
-    peakHours,
+    heatmapRows,
     channelBreakdown,
     responseTrend,
     dailyTrend,
@@ -123,12 +125,15 @@ export default async function AnalyticsRoute({
       ? getHandoffTrend(orgId, timezone, range)
       : Promise.resolve<DailyCountPoint[]>([]),
     access.peakHours
-      ? getPeakHours(orgId, timezone, range)
-      : Promise.resolve<number[]>([]),
+      ? getActivityHeatmap(orgId, timezone, range)
+      : Promise.resolve<HeatmapRow[]>([]),
     getChannelBreakdown(orgId, timezone, range),
     getResponseTimeTrend(orgId, timezone, range),
     getDailyMessageTrend(orgId, timezone, range),
   ]);
+
+  // Rows become a 7 x 24 grid (Monday first); locked plans get an all-zero grid
+  const heatmap = buildHeatmap(heatmapRows);
 
   // Every conversation KPI comes from one count query, so they can never disagree
   const { total: totalConversations, handedOff } = conversationCounts;
@@ -208,7 +213,7 @@ export default async function AnalyticsRoute({
       handoffTrend={handoffSeries}
       topicsSlot={topicsSlot}
       channelBreakdown={channelBreakdown}
-      peakHours={peakHours}
+      heatmap={heatmap}
       dailyTrend={dailySeries}
       responseTrend={responseSeries}
       access={access}

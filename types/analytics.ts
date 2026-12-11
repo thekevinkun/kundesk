@@ -70,3 +70,33 @@ export interface KpiDelta {
 
 // One entry per KPI card; null means there is no fair comparison to show
 export type KpiDeltas = Record<KpiKey, KpiDelta | null>;
+
+// One row of the heatmap query: ISO weekday (1 = Monday ... 7 = Sunday) and local hour 0-23
+export interface HeatmapRow {
+  dow: number;
+  hour: number;
+  count: number;
+}
+
+// One cell of the heatmap grid: day 0 = Monday ... 6 = Sunday, hour 0-23
+export interface HeatmapCellRef {
+  day: number;
+  hour: number;
+}
+
+// The busiest cell and how many messages it holds
+export interface HeatmapPeak extends HeatmapCellRef {
+  count: number;
+}
+
+// Totals the heatmap card needs, computed once from the grid
+export interface HeatmapSummary {
+  // All messages in the grid
+  total: number;
+  // Largest single cell — the scale for the shading
+  max: number;
+  // Messages per hour of day across all weekdays (24 entries)
+  hourly: number[];
+  // Busiest cell; null when the grid is empty
+  peak: HeatmapPeak | null;
+}

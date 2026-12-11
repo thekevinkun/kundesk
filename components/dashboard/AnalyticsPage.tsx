@@ -88,8 +88,8 @@ interface AnalyticsPageProps {
   topicsSlot: ReactNode;
   // Channel breakdown
   channelBreakdown: { channel: DeliveryChannel; count: number }[];
-  // Peak hours
-  peakHours: number[];
+  // Messages per weekday (Monday first) and hour; rows of zeros on locked plans
+  heatmap: number[][];
   // Message volume trend — one point per day, quiet days are zeros
   dailyTrend: DailyCountPoint[];
   // Response time trend — one point per day, null where KUN did not reply
@@ -111,7 +111,7 @@ const AnalyticsPage = ({
   handoffTrend,
   topicsSlot,
   channelBreakdown,
-  peakHours,
+  heatmap,
   dailyTrend,
   responseTrend,
   access,
@@ -178,7 +178,11 @@ const AnalyticsPage = ({
         {/* ── Row 3: Top questions (streamed) + Peak hours ── */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {topicsSlot}
-          <PeakHoursCard data={peakHours} locked={!access.peakHours} />
+          <PeakHoursCard
+            data={heatmap}
+            windowDays={range}
+            locked={!access.peakHours}
+          />
         </div>
 
         {/* ── Row 4: Message volume trend + Response time trend ── */}
