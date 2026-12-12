@@ -15,8 +15,9 @@ export const KPI_CARDS = [
     suffix: "",
   },
   {
+    // Counts every conversation that never asked for an admin, including ones still in progress
     key: "resolutionRate",
-    label: "Diselesaikan KUN",
+    label: "Tanpa Handoff",
     icon: "✅",
     iconBg: "bg-[#d1fae5] dark:bg-[#14532d]",
     suffix: "%",
@@ -75,43 +76,8 @@ export const DAY_PERIODS = [
   { label: "Malam", start: 18, end: 23 },
 ] as const;
 
-// ── Handoff insight copy — shown below the handoff donut ──
-// Threshold-based messaging — tells owner how to interpret the number
-export function getHandoffInsightCopy(handoffRate: number): {
-  headline: string;
-  detail: string;
-  sentiment: "good" | "warn" | "alert";
-} {
-  if (handoffRate === 0) {
-    return {
-      headline: "KUN menangani semua percakapan",
-      detail:
-        "Tidak ada pelanggan yang meminta bantuan admin pada periode ini. KUN bekerja sangat baik.",
-      sentiment: "good",
-    };
-  }
-  if (handoffRate < 5) {
-    return {
-      headline: "Tingkat handoff rendah — bagus",
-      detail: `${handoffRate}% pelanggan meminta bantuan langsung. Ini normal dan sehat — berarti KUN menangani pertanyaan umum dengan baik.`,
-      sentiment: "good",
-    };
-  }
-  if (handoffRate < 15) {
-    return {
-      headline: "Perlu perhatian — tambah dokumen",
-      detail: `${handoffRate}% pelanggan tidak puas dengan jawaban KUN. Coba upload lebih banyak dokumen atau perluas FAQ kamu.`,
-      sentiment: "warn",
-    };
-  }
-  return {
-    headline: "Tingkat handoff tinggi — perlu tindakan",
-    detail: `${handoffRate}% pelanggan meminta admin. KUN mungkin kekurangan informasi — segera perbarui dokumen dan FAQ.`,
-    sentiment: "alert",
-  };
-}
-
 // ── Sentiment color map — used by HandoffInsightCard ──
+// The wording itself comes from helpers/handoff-insight.ts
 export const SENTIMENT_COLORS = {
   good: {
     bg: "bg-transparent dark:bg-emerald/30",
@@ -130,6 +96,13 @@ export const SENTIMENT_COLORS = {
     border: "border-red-200 dark:border-red-800",
     text: "text-red-700 dark:text-red-400",
     icon: "✕",
+  },
+  // "Not enough data to judge": no verdict colors
+  neutral: {
+    bg: "bg-transparent",
+    border: "border-(--color-border)",
+    text: "text-(--color-text-500)",
+    icon: "•",
   },
 } as const;
 

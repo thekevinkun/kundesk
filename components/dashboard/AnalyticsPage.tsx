@@ -169,7 +169,7 @@ const AnalyticsPage = ({
 
         {/* ── Row 2: Handoff insight (wide) + Channel breakdown ── */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <div className="col-span-1 lg:col-span-2">
+          <div className="col-span-1 flex flex-col lg:col-span-2">
             <HandoffInsightCard
               aiCount={aiCount}
               handoffCount={handoffCount}
