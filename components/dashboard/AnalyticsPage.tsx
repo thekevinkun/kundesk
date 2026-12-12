@@ -3,8 +3,11 @@
 import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
-import AnalyticsKpiStrip from "@/components/dashboard/analytics/AnalyticsKpiStrip";
-import RangeSelector from "@/components/dashboard/analytics/RangeSelector";
+import {
+  AnalyticsKpiStrip,
+  QuotaForecastCard,
+  RangeSelector,
+} from "@/components/dashboard/analytics";
 import { fadeUp, staggerContainer } from "@/lib/animations";
 import { hasEnoughTrendData, MIN_ACTIVE_DAYS } from "@/helpers/trend-series";
 import type { AnalyticsRange } from "@/helpers/analytics-range";
@@ -13,6 +16,7 @@ import type {
   AnalyticsAccess,
   DailyCountPoint,
   KpiDeltas,
+  QuotaForecastView,
   ResponseTimePoint,
 } from "@/types/analytics";
 
@@ -88,6 +92,8 @@ interface AnalyticsPageProps {
   topicsSlot: ReactNode;
   // Channel breakdown
   channelBreakdown: { channel: DeliveryChannel; count: number }[];
+  // This month's quota and what the current pace means for it
+  quota: QuotaForecastView;
   // Messages per weekday (Monday first) and hour; rows of zeros on locked plans
   heatmap: number[][];
   // Message volume trend — one point per day, quiet days are zeros
@@ -111,6 +117,7 @@ const AnalyticsPage = ({
   handoffTrend,
   topicsSlot,
   channelBreakdown,
+  quota,
   heatmap,
   dailyTrend,
   responseTrend,
@@ -172,7 +179,10 @@ const AnalyticsPage = ({
               windowDays={range}
             />
           </div>
-          <ChannelBreakdownCard data={channelBreakdown} />
+          <div className="flex flex-col gap-5">
+            <ChannelBreakdownCard data={channelBreakdown} />
+            <QuotaForecastCard quota={quota} />
+          </div>
         </div>
 
         {/* ── Row 3: Top questions (streamed) + Peak hours ── */}

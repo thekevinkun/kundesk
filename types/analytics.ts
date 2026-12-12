@@ -100,3 +100,39 @@ export interface HeatmapSummary {
   // Busiest cell; null when the grid is empty
   peak: HeatmapPeak | null;
 }
+
+// What the quota forecast can say about the current period
+export type QuotaForecast =
+  // The plan has no usable limit to forecast against
+  | { kind: "no-limit" }
+  // The period dates are unusable, so nothing honest can be said
+  | { kind: "unknown" }
+  // The quota is already used up
+  | { kind: "full" }
+  // Too little time or too few messages to read a pace from
+  | { kind: "too-early" }
+  // At the current pace the quota lasts until the period ends
+  | { kind: "on-track"; dailyPace: number; projected: number }
+  // At the current pace the quota runs out before the period ends
+  | {
+      kind: "will-run-out";
+      dailyPace: number;
+      projected: number;
+      runsOutAt: Date;
+      daysLeft: number;
+    };
+
+// Everything the quota forecast card needs, already formatted on the server
+export interface QuotaForecastView {
+  forecast: QuotaForecast;
+  // Customer messages counted so far this month
+  used: number;
+  // Messages the plan allows per month
+  limit: number;
+  // "1 Jan" — when the counter goes back to zero, written in business time
+  resetLabel: string;
+  // "21 Des" — only when the quota is forecast to run out, in business time
+  runsOutLabel: string | null;
+  // A bigger plan exists to move to
+  canUpgrade: boolean;
+}

@@ -30,11 +30,18 @@ import {
   compareRates,
 } from "@/helpers/analytics-compare";
 import { buildHeatmap } from "@/helpers/activity-heatmap";
+import {
+  forecastQuota,
+  formatForecastDate,
+  getQuotaPeriod,
+} from "@/helpers/quota-forecast";
 import { alignToDays, buildDayLabels } from "@/helpers/trend-series";
+import { PLAN_LIMITS } from "@/types/billing";
 import type {
   DailyCountPoint,
   HeatmapRow,
   KpiDeltas,
+  QuotaForecastView,
   ResponseTimePoint,
 } from "@/types/analytics";
 
@@ -64,8 +71,13 @@ export default async function AnalyticsRoute({
     return <AccessRestricted featureName="Analytics" />;
   }
 
+  // Plan plus this month's quota counter, read straight from the database (not the org cache)
   const [orgRow] = await db
-    .select({ plan: orgs.plan })
+    .select({
+      plan: orgs.plan,
+      messagesUsed: orgs.messagesUsed,
+      messagesLimit: orgs.messagesLimit,
+    })
     .from(orgs)
     .where(eq(orgs.id, orgId))
     .limit(1);
@@ -82,6 +94,34 @@ export default async function AnalyticsRoute({
   // Owner's timezone — used for all time-grouped queries to show local times in charts
   // Declared BEFORE anything below that needs it
   const timezone = await getOwnerTimezone();
+
+  // Quota forecast: the monthly counter is not tied to the selected range, so it ignores ?range=
+  // Period = UTC calendar month, the same moment the monthly reset cron runs
+  const now = new Date();
+  const quotaPeriod = getQuotaPeriod(now);
+  const quotaUsed = orgRow?.messagesUsed ?? 0;
+  const quotaLimit =
+    orgRow?.messagesLimit ?? PLAN_LIMITS[plan].messagesPerMonth;
+  const quotaForecast = forecastQuota({
+    used: quotaUsed,
+    limit: quotaLimit,
+    periodStart: quotaPeriod.start,
+    periodEnd: quotaPeriod.end,
+    now,
+  });
+  const quota: QuotaForecastView = {
+    forecast: quotaForecast,
+    used: quotaUsed,
+    limit: quotaLimit,
+    // Dates are written in business time, so "1 Jan" matches the owner's calendar
+    resetLabel: formatForecastDate(quotaPeriod.end, timezone),
+    runsOutLabel:
+      quotaForecast.kind === "will-run-out"
+        ? formatForecastDate(quotaForecast.runsOutAt, timezone)
+        : null,
+    // Pro is the top plan — nothing bigger to move to
+    canUpgrade: plan !== "pro",
+  };
 
   // The topics card is NOT awaited here: it streams behind Suspense so the model call
   // never holds up the rest of the page. key={range} makes a new range show the skeleton
@@ -213,6 +253,7 @@ export default async function AnalyticsRoute({
       handoffTrend={handoffSeries}
       topicsSlot={topicsSlot}
       channelBreakdown={channelBreakdown}
+      quota={quota}
       heatmap={heatmap}
       dailyTrend={dailySeries}
       responseTrend={responseSeries}
