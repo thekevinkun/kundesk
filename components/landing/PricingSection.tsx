@@ -52,7 +52,7 @@ const PricingSection = ({
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.1 }}
-        className="grid grid-cols-1 md:grid-cols-3 gap-5 max-w-[1000px] mx-auto items-start"
+        className="grid grid-cols-1 md:grid-cols-3 gap-5 max-w-[1100px] mx-auto items-start"
       >
         {(["free", "starter", "pro"] as PlanName[]).map((plan) => (
           <PricingCard
