@@ -1,6 +1,8 @@
 // The queue card of the dashboard preview: the same rows, faces and pills the real queue shows
 
-import { QueueAvatar } from "@/components/dashboard";
+// Direct file import on purpose: the dashboard barrel would pull the whole dashboard
+// (analytics charts and all) into the landing page bundle
+import QueueAvatar from "@/components/dashboard/QueueAvatar";
 import { PREVIEW_QUEUE } from "@/components/landing/hero/overview-preview-data";
 import { getAvatarLook } from "@/helpers/avatar-look";
 import type { PreviewQueueStatus } from "@/types/landing-preview";
