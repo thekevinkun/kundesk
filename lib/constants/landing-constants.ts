@@ -87,8 +87,8 @@ export const FEATURES = [
   {
     id: "analytics",
     icon: "📊",
-    name: "Analytics Real-Time",
-    desc: "Lihat apa yang paling sering ditanyakan ke KUN, jam sibuk, dan topik paling banyak dicari pelanggan kamu — semua dalam satu dashboard.",
+    name: "Analytics yang Mudah Dibaca",
+    desc: "Lihat topik yang paling sering ditanyakan, hari dan jam tersibuk, seberapa sering pelanggan meminta admin, dan prakiraan kuota pesan — semua dalam satu dashboard.",
     preview: "analytics" as const,
     layout: "wide" as const,
     category: "Dashboard Analytics",
