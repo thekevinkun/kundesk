@@ -4,6 +4,10 @@ import { eq } from "drizzle-orm";
 import { auth } from "@clerk/nextjs/server";
 import { AnalyticsPage, AccessRestricted } from "@/components/dashboard";
 import TopicsSection from "@/components/dashboard/analytics/TopicsSection";
+import HandoffQuestionsSection from "@/components/dashboard/analytics/HandoffQuestionsSection";
+import HandoffQuestionsCard, {
+  HandoffQuestionsCardSkeleton,
+} from "@/components/dashboard/analytics/HandoffQuestionsCard";
 import TopQuestionsCard, {
   TopQuestionsCardSkeleton,
 } from "@/components/dashboard/analytics/TopQuestionsCard";
@@ -135,6 +139,27 @@ export default async function AnalyticsRoute({
     <TopQuestionsCard questions={[]} windowDays={range} locked />
   );
 
+  // Same streaming pattern as the topics card, so this never holds up the rest of the page.
+  // A locked plan renders the static preview directly, with no query
+  const handoffQuestionsSlot = access.handoffDetail ? (
+    <Suspense key={range} fallback={<HandoffQuestionsCardSkeleton />}>
+      <HandoffQuestionsSection
+        orgId={orgId}
+        timezone={timezone}
+        range={range}
+      />
+    </Suspense>
+  ) : (
+    <HandoffQuestionsCard
+      groups={[]}
+      direct={0}
+      unknown={0}
+      total={0}
+      windowDays={range}
+      locked
+    />
+  );
+
   // The previous window only exists to be compared, so only plans with comparison pay for it
   // Response time also needs both windows inside the message retention (not true at 90 days)
   const compareConversations = access.comparison;
@@ -252,6 +277,7 @@ export default async function AnalyticsRoute({
       handoffCount={handoffCount}
       handoffTrend={handoffSeries}
       topicsSlot={topicsSlot}
+      handoffQuestionsSlot={handoffQuestionsSlot}
       channelBreakdown={channelBreakdown}
       quota={quota}
       heatmap={heatmap}

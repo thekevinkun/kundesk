@@ -11,6 +11,12 @@ import { db } from "@/lib/db";
 import { messages } from "@/lib/db/schema";
 import type { DeliveryChannel } from "@/types/chat";
 import type { HeatmapRow } from "@/types/analytics";
+import { toDateSafe } from "@/helpers/format";
+import {
+  HANDOFF_SCAN_LIMIT,
+  HANDOFF_SCAN_MESSAGES,
+  type UserMessage,
+} from "@/helpers/handoff-context";
 
 // First instant of the window as a naive-UTC timestamp — comparable with created_at,
 // which is stored as UTC without a time zone (same convention as the other queries here)
@@ -273,4 +279,62 @@ export async function getActivityHeatmap(
   );
 
   return result.rows as HeatmapRow[];
+}
+
+// ── Handed-off conversations started in the window, with their customer messages ──
+// Newest first, capped (HANDOFF_SCAN_LIMIT conversations, HANDOFF_SCAN_MESSAGES messages each) so
+// one busy org cannot make the page slow. helpers/handoff-context.ts finds the request in them.
+// Both tables are filtered by org_id — a conversation id alone is never trusted
+export async function getHandedOffConversations(
+  orgId: string,
+  timezone: string,
+  days: number,
+): Promise<{ conversationId: number; messages: UserMessage[] }[]> {
+  const result = await db.execute<{
+    conversation_id: number;
+    content: string;
+    created_at: Date;
+  }>(
+    sql`
+      WITH handed AS (
+        SELECT id
+        FROM conversations
+        WHERE org_id = ${orgId}
+          AND was_handed_off = true
+          AND created_at >= ${windowStart(timezone, days)}
+        ORDER BY created_at DESC, id DESC
+        LIMIT ${HANDOFF_SCAN_LIMIT}
+      )
+      SELECT conversation_id, content, created_at
+      FROM (
+        SELECT
+          m.conversation_id,
+          m.content,
+          m.created_at,
+          ROW_NUMBER() OVER (
+            PARTITION BY m.conversation_id
+            ORDER BY m.created_at ASC, m.id ASC
+          ) AS rn
+        FROM messages m
+        JOIN handed h ON h.id = m.conversation_id
+        WHERE m.org_id = ${orgId}
+          AND m.role = 'user'
+      ) numbered
+      WHERE rn <= ${HANDOFF_SCAN_MESSAGES}
+      ORDER BY conversation_id, rn
+    `,
+  );
+
+  // Group the flat rows by conversation, keeping their order
+  const byConversation = new Map<number, UserMessage[]>();
+  for (const row of result.rows) {
+    const list = byConversation.get(row.conversation_id) ?? [];
+    list.push({ content: row.content, createdAt: toDateSafe(row.created_at) });
+    byConversation.set(row.conversation_id, list);
+  }
+
+  return [...byConversation.entries()].map(([conversationId, messages]) => ({
+    conversationId,
+    messages,
+  }));
 }

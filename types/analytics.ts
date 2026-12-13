@@ -136,3 +136,45 @@ export interface QuotaForecastView {
   // A bigger plan exists to move to
   canUpgrade: boolean;
 }
+
+// What a handed-off conversation shows about the moments before the customer asked for an admin
+export type HandoffContext =
+  // The last real question the customer typed before asking for an admin
+  | { kind: "question"; question: string }
+  // The customer asked for an admin without a real question before it ("halo", or nothing)
+  | { kind: "direct" }
+  // The request message could not be found (detector changed, or messages already deleted)
+  | { kind: "unknown" };
+
+// One conversation's finding; requestedAt is null only when the request message was not found
+export interface HandoffFinding {
+  requestedAt: Date | null;
+  context: HandoffContext;
+}
+
+// The same question asked before several handoff requests
+export interface HandoffQuestionGroup {
+  question: string;
+  count: number;
+  lastAskedAt: Date;
+}
+
+export interface HandoffQuestionSummary {
+  // Most repeated first
+  groups: HandoffQuestionGroup[];
+  // Customers who asked for an admin without a real question first
+  direct: number;
+  // Conversations where the request message could not be found
+  unknown: number;
+  // Every handed-off conversation looked at
+  total: number;
+}
+
+// One row of the handoff questions card, already formatted on the server
+export interface HandoffQuestionView {
+  question: string;
+  // Conversations where this question came right before the admin request
+  count: number;
+  // "8 Des" — the most recent time, written in business time
+  lastAskedLabel: string;
+}

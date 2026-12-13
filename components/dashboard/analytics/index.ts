@@ -7,4 +7,5 @@ export { default as PeakHoursCard } from "./PeakHoursCard";
 export { default as QuotaForecastCard } from "./QuotaForecastCard";
 export { default as RangeSelector } from "./RangeSelector";
 export { default as TopQuestionsCard } from "./TopQuestionsCard";
-// TopicsSection is a server component: import it from its own file, never from here
+export { default as HandoffQuestionsCard } from "./HandoffQuestionsCard";
+// TopicsSection, HandoffQuestionsSection is a server component: import it from its own file, never from here

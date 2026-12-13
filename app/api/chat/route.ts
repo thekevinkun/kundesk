@@ -402,7 +402,7 @@ export async function POST(request: NextRequest) {
           .update(conversations)
           .set({
             handoffStatus: "pending_handoff",
-            // Permanent — customer expressed dissatisfaction, record it forever
+            // Permanent — the customer asked for an admin; record it forever (a request, not a satisfaction signal)
             wasHandedOff: true,
           })
           .where(

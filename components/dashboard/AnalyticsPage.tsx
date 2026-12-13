@@ -90,6 +90,8 @@ interface AnalyticsPageProps {
   handoffTrend: DailyCountPoint[];
   // The topics card, rendered on the server so it can stream behind Suspense
   topicsSlot: ReactNode;
+  // The handoff questions card, rendered on the server so it can stream behind Suspense
+  handoffQuestionsSlot: ReactNode;
   // Channel breakdown
   channelBreakdown: { channel: DeliveryChannel; count: number }[];
   // This month's quota and what the current pace means for it
@@ -116,6 +118,7 @@ const AnalyticsPage = ({
   handoffCount,
   handoffTrend,
   topicsSlot,
+  handoffQuestionsSlot,
   channelBreakdown,
   quota,
   heatmap,
@@ -184,6 +187,9 @@ const AnalyticsPage = ({
             <QuotaForecastCard quota={quota} />
           </div>
         </div>
+
+        {/* ── Handoff questions (streamed): what customers asked right before an admin was requested ── */}
+        {handoffQuestionsSlot}
 
         {/* ── Row 3: Top questions (streamed) + Peak hours ── */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
