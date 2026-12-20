@@ -47,7 +47,7 @@ const RemoveSectionDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[440px]">
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{REMOVE_SECTION_COPY.title}</DialogTitle>
           <DialogDescription>

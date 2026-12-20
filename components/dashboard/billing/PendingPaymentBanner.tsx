@@ -38,17 +38,17 @@ const PendingPaymentBanner = ({
       // the project's pattern for dynamic status content
       aria-live="polite"
       className="mb-6 px-4 py-3 rounded-(--radius-sm) bg-amber-500/10
-        border border-amber-700/30 flex items-center justify-between
-        gap-3 flex-wrap"
+        border border-amber-700/30 flex flex-col gap-3 sm:flex-row sm:items-center
+        sm:justify-between"
     >
-      <div className="flex items-start gap-3">
+      <div className="flex min-w-0 items-start gap-3">
         <span
           className="font-bold text-base flex-shrink-0 mt-0.5"
           aria-hidden="true"
         >
           ⏳
         </span>
-        <div>
+        <div className="min-w-0">
           <p className="text-[12px] font-semibold text-amber-600 mb-1">
             Pembayaran belum selesai
           </p>
@@ -60,7 +60,7 @@ const PendingPaymentBanner = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 flex-shrink-0">
+      <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:flex-shrink-0">
         <button
           onClick={handleCancel}
           disabled={isPending}

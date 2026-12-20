@@ -97,7 +97,7 @@ const PlanCard = ({
 
   return (
     <div
-      className={`card-base card-hover p-6 relative flex flex-col ${
+      className={`card-base card-hover p-4 sm:p-6 relative flex min-w-0 flex-col ${
         isFeatured
           ? "border-(--color-brand) bg-gradient-to-b from-(--color-brand-light)/40 to-(--color-bg-card)"
           : ""
@@ -114,7 +114,7 @@ const PlanCard = ({
 
       {/* Plan header */}
       <div className="mb-4">
-        <div className="flex items-center gap-2 mb-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 mb-2">
           <span className="text-lg">{config.icon}</span>
           <span className="text-sm font-bold text-(--color-brand) tracking-wide uppercase">
             {config.label}
@@ -141,17 +141,17 @@ const PlanCard = ({
           {formatRupiah(displayPrice)}
         </div>
         {regularPrice > 0 && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-(--color-text-400)">per bulan</span>
             {/* Promo applied indicator — shown when a code is entered */}
             {hasPromo && (
-              <span className="badge-base badge-success text-[10px]">
+                <span className="badge-base badge-success text-[10px] max-w-full">
                 🎟 Diskon {promoPercent}% dengan kode promo
               </span>
             )}
             {/* First-time discount badge */}
             {!hasPromo && isFirstTimeEligible && (
-              <span className="badge-base badge-success text-[10px]">
+                <span className="badge-base badge-success text-[10px] max-w-full">
                 🎉 Harga perdana
               </span>
             )}
@@ -191,7 +191,7 @@ const PlanCard = ({
         {config.features.map((feat) => (
           <li
             key={feat}
-            className="flex items-center gap-2 text-xs text-(--color-text-700)"
+            className="flex items-start gap-2 text-xs text-(--color-text-700)"
           >
             <span
               className="text-(--color-success) font-bold flex-shrink-0"
@@ -205,7 +205,7 @@ const PlanCard = ({
         {config.unavailable.map((feat) => (
           <li
             key={feat}
-            className="flex items-center gap-2 text-xs text-(--color-text-400) opacity-50"
+            className="flex items-start gap-2 text-xs text-(--color-text-400) opacity-50"
             aria-label={`${feat} — tidak tersedia`}
           >
             <span className="flex-shrink-0" aria-hidden="true">

@@ -82,7 +82,7 @@ const SectionDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[440px]">
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{section ? "Edit bagian" : "Tambah bagian"}</DialogTitle>
           <DialogDescription>

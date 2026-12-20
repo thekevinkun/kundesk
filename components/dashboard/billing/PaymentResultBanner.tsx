@@ -69,7 +69,7 @@ const PaymentResultBanner = ({
       <span className={`font-bold text-base flex-shrink-0 ${titleClasses[variant]}`} aria-hidden="true">
         {icon}
       </span>
-      <div>
+      <div className="min-w-0">
         <p className={`text-[12px] font-semibold mb-1 ${titleClasses[variant]}`}>
           {title}
         </p>

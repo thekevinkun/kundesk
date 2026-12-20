@@ -16,18 +16,18 @@ const DashboardCard = () => {
           style={{ background: "#ffffff" }}
         >
           {/* Logo */}
-          <div className="py-2.5">
+          <div className="py-2 md:py-2.5">
             <Image
               src="/images/logo_kundesk_with_kun.png"
               alt="Kundesk"
               width={88}
               height={32}
-              className="w-22 h-7 object-contain"
+              className="w-21 h-6 md:w-22 md:h-7 object-contain"
             />
           </div>
 
           {/* Vertical divider */}
-          <div className="ml-[18.5px] self-stretch border-r border-(--color-border)" />
+          <div className="ml-[22px] md:ml-[18.5px] self-stretch border-r border-(--color-border)" />
 
           {/* Search bar */}
           <div
@@ -44,7 +44,7 @@ const DashboardCard = () => {
           <div className="flex items-center gap-1.5 ml-auto">
             {/* Bell — red pulse dot */}
             <div
-              className="relative w-7 h-7 rounded-lg flex items-center justify-center text-[13px]"
+              className="relative w-7 h-7 rounded-lg flex items-center justify-center text-[10px] md:text-[13px]"
               style={{
                 background: "#f4f5f7",
                 border: "1px solid #e8ecf0",
@@ -56,7 +56,7 @@ const DashboardCard = () => {
 
             {/* Chat — brand pulse dot */}
             <div
-              className="relative w-7 h-7 rounded-lg flex items-center justify-center text-[13px]"
+              className="relative w-7 h-7 rounded-lg flex items-center justify-center text-[11px] md:text-[13px]"
               style={{
                 background: "#f4f5f7",
                 border: "1px solid #e8ecf0",
@@ -75,7 +75,7 @@ const DashboardCard = () => {
             />
 
             <div
-              className="relative w-7 h-7 rounded-lg flex items-center justify-center text-[13px]"
+              className="relative w-7 h-7 rounded-lg flex items-center justify-center"
               style={{
                 background: "#f4f5f7",
                 border: "1px solid #e8ecf0",
@@ -124,7 +124,7 @@ const DashboardCard = () => {
                 border: "1px solid #e8ecf0",
               }}
             >
-              <div className="w-5 h-5 flex items-center justify-center text-white text-[8px] font-extrabold flex-shrink-0">
+              <div className="w-4 h-4 md:w-5 md:h-5 flex items-center justify-center text-white text-[8px] font-extrabold flex-shrink-0">
                 KS
               </div>
             </div>
@@ -178,7 +178,7 @@ const DashboardCard = () => {
             ].map(({ icon, label, active, badge, badgeRed }) => (
               <div
                 key={label}
-                className="flex items-center gap-1.5 px-2 py-1.5 rounded-[7px] text-[9.5px] font-medium relative"
+                className="flex items-center gap-1.5 px-2 py-1.5 rounded-[7px] text-[8px] md:text-[9.5px] font-medium relative"
                 style={{
                   background: active
                     ? "var(--color-brand-light)"
@@ -218,9 +218,7 @@ const DashboardCard = () => {
               </div>
             ))}
 
-            <Separator className="bg-border-sm" />
-
-            <p className="text-[6px] font-bold tracking-[0.1em] uppercase text-(--color-text-400) px-1.5">
+            <p className="text-[6px] font-bold tracking-[0.1em] uppercase text-(--color-text-400) pt-2 px-1.5">
               CHATBOT
             </p>
 
@@ -231,7 +229,7 @@ const DashboardCard = () => {
             ].map(({ icon, label }) => (
               <div
                 key={label}
-                className="flex items-center gap-1.5 px-2 py-1.5 rounded-[7px] text-[9.5px] font-medium relative"
+                className="flex items-center gap-1.5 px-2 py-1.5 rounded-[7px] text-[8px] md:text-[9.5px] font-medium relative"
                 style={{
                   color: "#718096",
                 }}

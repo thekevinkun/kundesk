@@ -39,7 +39,7 @@ const PromoCodeInput = ({ onApply }: PromoCodeInputProps) => {
 
       {applied ? (
         // Applied state — show the code with a clear button
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="flex-1 px-3 py-2 rounded-(--radius-sm) bg-(--color-brand-light) border border-(--color-brand-mid) text-sm font-bold text-(--color-brand)">
             {applied}
           </div>
@@ -67,14 +67,14 @@ const PromoCodeInput = ({ onApply }: PromoCodeInputProps) => {
             }}
             placeholder="CONTOH: CHRISTMAS50"
             maxLength={50}
-            className="input-base flex-1 text-sm uppercase tracking-widest"
+            className="input-base min-w-0 flex-1 text-sm uppercase tracking-widest"
             aria-label="Masukkan kode promo"
           />
           <button
             type="button"
             onClick={handleApply}
             disabled={!value.trim()}
-            className="px-4 py-2 rounded-(--radius-sm) text-xs font-bold bg-(--color-brand) text-white hover:bg-(--color-brand-dark) disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="w-full px-4 py-2 rounded-(--radius-sm) text-xs font-bold bg-(--color-brand) text-white hover:bg-(--color-brand-dark) disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer sm:w-auto"
           >
             Terapkan
           </button>

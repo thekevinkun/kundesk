@@ -66,7 +66,7 @@ const OverviewPreviewScene = ({ animated }: OverviewPreviewSceneProps) => {
           </svg>
 
           {/* Customer — left */}
-          <div className="absolute left-[18%] top-[14%] z-10 flex w-[23%] -translate-x-1/2 flex-col items-center text-center">
+          <div className="absolute left-[18%] top-[14%] z-10 flex w-[20%] md:w-[23%] -translate-x-1/2 flex-col items-center text-center">
             <CustomerAvatar
               pose="idle"
               look={PREVIEW_CUSTOMER_LOOK}
@@ -81,7 +81,7 @@ const OverviewPreviewScene = ({ animated }: OverviewPreviewSceneProps) => {
           </div>
 
           {/* KUN — center */}
-          <div className="absolute left-1/2 top-[2%] z-10 flex w-[30%] -translate-x-1/2 flex-col items-center text-center">
+          <div className="absolute left-1/2 top-[2%] z-10 flex w-[27%] md:w-[30%] -translate-x-1/2 flex-col items-center text-center">
             <KunRobot pose="active" animated={animated} />
             <span className="mt-1 rounded-full bg-(--color-brand) px-3 py-1 text-[10.5px] font-bold text-white shadow-sm">
               KUN AKTIF
@@ -89,7 +89,7 @@ const OverviewPreviewScene = ({ animated }: OverviewPreviewSceneProps) => {
           </div>
 
           {/* Admin — right */}
-          <div className="absolute left-[82%] top-[14%] z-10 flex w-[23%] -translate-x-1/2 flex-col items-center text-center">
+          <div className="absolute left-[82%] top-[14%] z-10 flex w-[20%] md:w-[23%] -translate-x-1/2 flex-col items-center text-center">
             <AdminAvatar
               pose="working"
               look={PREVIEW_ADMIN_LOOK}

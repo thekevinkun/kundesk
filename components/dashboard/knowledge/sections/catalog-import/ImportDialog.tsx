@@ -54,7 +54,7 @@ const ImportDialog = ({
         if (!next) imp.requestClose();
       }}
     >
-      <DialogContent className="max-w-[440px] overflow-y-auto">
+      <DialogContent className="max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Impor ke {section.title}</DialogTitle>
           <DialogDescription>

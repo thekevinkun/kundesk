@@ -30,9 +30,9 @@ const CurrentPlanCard = ({ data }: CurrentPlanCardProps) => {
     usagePct >= 90 ? "bg-(--color-danger)" : "bg-(--color-brand)";
 
   return (
-    <div className="card-base p-6">
-      <div className="flex items-start justify-between gap-4 mb-5">
-        <div>
+    <div className="card-base p-4 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+        <div className="min-w-0">
           <h2 className="text-base font-bold text-(--color-text-900) mb-1">
             Plan Saat Ini
           </h2>
@@ -41,7 +41,7 @@ const CurrentPlanCard = ({ data }: CurrentPlanCardProps) => {
           </p>
         </div>
         {/* Subscription status badge */}
-        <span className={status.className}>{status.label}</span>
+        <span className={`${status.className} shrink-0`}>{status.label}</span>
       </div>
 
       {/* Plan identity — icon  name + description */}
@@ -51,7 +51,7 @@ const CurrentPlanCard = ({ data }: CurrentPlanCardProps) => {
         >
           {config.icon}
         </div>
-        <div>
+        <div className="min-w-0">
           <div className="text-2xl font-extrabold tracking-tight text-(--color-text-900) leading-none mb-1">
             {config.label}
           </div>
@@ -85,7 +85,7 @@ const CurrentPlanCard = ({ data }: CurrentPlanCardProps) => {
             aria-label={`${usagePct}% kuota terpakai`}
           />
         </div>
-        <div className="flex items-center justify-between mt-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mt-2">
           <p className="text-xs text-(--color-text-400)">
             Reset Kuota:{" "}
             <span className="font-semibold text-(--color-text-500)">
@@ -107,7 +107,7 @@ const CurrentPlanCard = ({ data }: CurrentPlanCardProps) => {
 
       {/* Billing meta — next billing date + last payment method */}
       {data.subscriptionStatus === "active" && (
-        <div className="grid grid-cols-2 gap-4 p-4 rounded-(--radius-sm) bg-(--color-bg-page) border border-(--color-border-sm)">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-(--radius-sm) bg-(--color-bg-page) border border-(--color-border-sm)">
           <div>
             <p className="text-xs text-(--color-text-400) mb-1">
               Tagihan Berikutnya

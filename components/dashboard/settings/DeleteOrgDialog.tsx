@@ -48,7 +48,7 @@ const DeleteOrgDialog = ({
         }
       }}
     >
-      <DialogContent className="max-w-md border-red-900 dark:border-red-200 ring-2 ring-red-900/20 dark:ring-red-200/20">
+      <DialogContent className="max-w-md border-red-900! dark:border-red-200! ring-2! ring-red-900/20! dark:ring-red-200/20!">
         <DialogHeader>
           <DialogTitle className="text-[16px] font-bold text-red-400 dark:text-red-600">
             Hapus Akun Bisnis

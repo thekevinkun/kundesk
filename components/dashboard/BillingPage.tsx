@@ -49,7 +49,7 @@ const BillingPage = ({ data, transactionStatus }: BillingPageProps) => {
       variants={fadeUp}
       initial="hidden"
       animate="visible"
-      className="flex flex-col items-center"
+      className="flex min-w-0 flex-col items-center"
     >
       <div className="space-y-6 w-full max-w-5xl mx-auto">
         {/* Page header */}
@@ -93,7 +93,7 @@ const BillingPage = ({ data, transactionStatus }: BillingPageProps) => {
             <span className="text-base flex-shrink-0 mt-0.5" aria-hidden="true">
               🔒
             </span>
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-semibold text-(--color-text-700) mb-1">
                 Pembayaran aman via Midtrans
               </p>

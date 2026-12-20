@@ -351,7 +351,7 @@ const Topbar = ({ initialAccentColor, isAdmin, timezone }: TopbarProps) => {
 
                 {/* Color picker */}
                 {isAdmin && (
-                  <div className="relative">
+                  <div className="relative hidden md:block">
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <button

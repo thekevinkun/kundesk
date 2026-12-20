@@ -32,7 +32,7 @@ const PaymentHistoryCard = ({ history }: PaymentHistoryCardProps) => {
 
   return (
     <div className="card-base overflow-hidden">
-      <div className="px-5 pt-5 pb-3 flex items-center justify-between">
+      <div className="px-5 pt-5 pb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-(--color-text-900)">
           Riwayat Pembayaran
         </h2>
@@ -43,7 +43,7 @@ const PaymentHistoryCard = ({ history }: PaymentHistoryCardProps) => {
 
       {/* Table — scrollable on small screens */}
       <div className="overflow-x-auto">
-        <table className="w-full" aria-label="Riwayat pembayaran">
+          <table className="w-full min-w-[640px]" aria-label="Riwayat pembayaran">
           <thead>
             <tr className="border-y border-(--color-border-sm) bg-(--color-bg-page)">
               <th className="px-5 py-2.5 text-left text-[11px] font-bold tracking-[0.08em] uppercase text-(--color-text-400)">

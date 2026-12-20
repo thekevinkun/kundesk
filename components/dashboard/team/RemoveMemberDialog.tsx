@@ -63,7 +63,7 @@ const RemoveMemberDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[440px]">
+      <DialogContent className="max-w-md border-red-900! dark:border-red-200! ring-2! ring-red-900/20! dark:ring-red-200/20!">
         <DialogHeader>
           <DialogTitle>{REMOVE_COPY.title}</DialogTitle>
           <DialogDescription>
