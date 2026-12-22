@@ -1,18 +1,26 @@
 import { headers } from "next/headers";
 import { clerkClient } from "@clerk/nextjs/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Webhook } from "svix";
+import * as Sentry from "@sentry/nextjs";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { sendWelcomeEmail } from "@/lib/email";
-import { orgs, chatbots, processedWebhooks } from "@/lib/db/schema";
+import {
+  orgs,
+  chatbots,
+  processedWebhooks,
+  staffProfiles,
+} from "@/lib/db/schema";
+import { getMembershipIds } from "@/helpers/clerk-membership";
 
 // Clerk webhook event types we care about — typed, not free text
 type ClerkOrgEvent =
   | "organization.created"
   | "organization.updated"
   | "organization.deleted"
-  | "organizationMembership.created";
+  | "organizationMembership.created"
+  | "organizationMembership.deleted";
 
 // Shape of the org data Clerk sends inside the event payload
 interface ClerkOrgData {
@@ -25,6 +33,9 @@ interface ClerkOrgData {
 }
 
 // Full webhook payload shape from Clerk
+// ⚠️ `data` is typed as an organization, but for organizationMembership.* events it is a
+// membership (org at data.organization.id, person at data.public_user_data.user_id) —
+// never read those fields directly, go through getMembershipIds()
 interface ClerkWebhookPayload {
   type: ClerkOrgEvent;
   data: ClerkOrgData;
@@ -129,6 +140,35 @@ export async function POST(req: Request) {
               isActive: true,
             })
             .onConflictDoNothing();
+        }
+      }
+
+      if (type === "organizationMembership.deleted") {
+        // data is a membership here, not an organization — read both ids through the tested helper
+        const ids = getMembershipIds(data);
+
+        if (ids) {
+          // Drop the person's staff row so a removed member can never keep an org "available".
+          // Inside the transaction: if the delete fails the claim rolls back and Clerk retries.
+          // Scoped by org AND user — never by user alone.
+          await tx
+            .delete(staffProfiles)
+            .where(
+              and(
+                eq(staffProfiles.orgId, ids.orgId),
+                eq(staffProfiles.userId, ids.userId),
+              ),
+            );
+        } else {
+          // Cannot tell whose row to delete, and a retry would carry the same payload —
+          // report it and acknowledge instead of failing forever
+          Sentry.captureMessage(
+            "clerk webhook: unreadable membership payload",
+            {
+              level: "error",
+              extra: { svixId },
+            },
+          );
         }
       }
 

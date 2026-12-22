@@ -1,12 +1,17 @@
-// Tests for the Clerk webhook — org sync (created / updated / deleted), signature check,
-// idempotent claim, and the best-effort owner-email + welcome-email step after commit.
+// Tests for the Clerk webhook — org sync (created / updated / deleted), membership cleanup,
+// signature check, idempotent claim, and the best-effort owner-email + welcome-email step after commit.
 // NOTE: a mocked transaction cannot verify rollback — these tests check that the route
 // THROWS out of the transaction callback (which is what triggers the rollback) and that it
 // answers 500 so Clerk retries.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { clerkClient } from "@clerk/nextjs/server";
 import { sendWelcomeEmail } from "@/lib/email";
-import { orgs, chatbots, processedWebhooks } from "@/lib/db/schema";
+import {
+  orgs,
+  chatbots,
+  processedWebhooks,
+  staffProfiles,
+} from "@/lib/db/schema";
 import { POST } from "./route";
 
 // Hoisted so the vi.mock factories below can reference them (rule 163)
@@ -28,11 +33,18 @@ const orgUpsert = vi.hoisted(() => vi.fn());
 const chatbotValues = vi.hoisted(() => vi.fn());
 const chatbotInsert = vi.hoisted(() => vi.fn());
 const txUpdateSet = vi.hoisted(() => vi.fn());
+// NEW: the membership cleanup — tx.delete(table).where(condition)
+const deleteWhere = vi.hoisted(() => vi.fn());
+const deleteResult = vi.hoisted(() => vi.fn());
+// NEW: Sentry spy for the unreadable-payload report
+const mockCaptureMessage = vi.hoisted(() => vi.fn());
 // Top-level db.update (the post-commit ownerEmail write)
 const updateSet = vi.hoisted(() => vi.fn());
 const updateWhere = vi.hoisted(() => vi.fn());
 // Which tables the transaction inserted into, in order
 const insertedTables = vi.hoisted(() => [] as unknown[]);
+// NEW: which tables the transaction deleted from, in order
+const deletedTables = vi.hoisted(() => [] as unknown[]);
 
 vi.mock("next/headers", () => ({ headers: mockHeaders }));
 // Class-like mock must use the `function` keyword so `new` works (rule 20)
@@ -46,6 +58,18 @@ vi.mock("@clerk/nextjs/server", () => ({ clerkClient: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: mockEnv }));
 vi.mock("@/lib/db", () => ({ db: mockDb }));
 vi.mock("@/lib/email", () => ({ sendWelcomeEmail: vi.fn() }));
+// NEW: Sentry is a spy, never the real client (rule 267)
+vi.mock("@sentry/nextjs", () => ({ captureMessage: mockCaptureMessage }));
+// NEW: drizzle operators become plain data so the delete's WHERE can be asserted (rule 273);
+// everything else (sql, the schema helpers) stays real
+vi.mock("drizzle-orm", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("drizzle-orm")>();
+  return {
+    ...actual,
+    eq: (column: unknown, value: unknown) => ({ op: "eq", column, value }),
+    and: (...conditions: unknown[]) => ({ op: "and", conditions }),
+  };
+});
 
 const mockClerkClient = vi.mocked(clerkClient);
 const mockSendWelcome = vi.mocked(sendWelcomeEmail);
@@ -58,7 +82,8 @@ type EventType =
   | "organization.created"
   | "organization.updated"
   | "organization.deleted"
-  | "organizationMembership.created";
+  | "organizationMembership.created"
+  | "organizationMembership.deleted";
 
 type EventOverrides = Partial<{
   name: string;
@@ -84,6 +109,11 @@ function event(type: EventType, overrides: EventOverrides = {}) {
 
 function arrange(type: EventType, overrides: EventOverrides = {}): void {
   mockVerify.mockReturnValue(event(type, overrides));
+}
+
+// NEW: a membership event carries a different data shape than an organization event
+function arrangeMembership(type: EventType, data: unknown): void {
+  mockVerify.mockReturnValue({ type, data });
 }
 
 // All three Svix headers, optionally leaving one out
@@ -157,6 +187,16 @@ function makeTx() {
         return { where: () => Promise.resolve(undefined) };
       },
     }),
+    // NEW: tx.delete(table).where(condition) — used by organizationMembership.deleted
+    delete: (table: unknown) => {
+      deletedTables.push(table);
+      return {
+        where: (condition: unknown) => {
+          deleteWhere(condition);
+          return deleteResult();
+        },
+      };
+    },
   };
 }
 
@@ -180,6 +220,7 @@ describe("POST /api/webhooks/clerk", () => {
     // Reset also clears leftover once-queues from a previous test
     vi.resetAllMocks();
     insertedTables.length = 0;
+    deletedTables.length = 0;
     // Silence route logging
     vi.spyOn(console, "log").mockImplementation(() => undefined);
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -190,6 +231,7 @@ describe("POST /api/webhooks/clerk", () => {
     claimReturning.mockResolvedValue([{ id: 1 }]);
     orgUpsert.mockResolvedValue(undefined);
     chatbotInsert.mockResolvedValue(undefined);
+    deleteResult.mockResolvedValue(undefined);
     mockDb.transaction.mockImplementation(
       async (cb: (tx: unknown) => Promise<unknown>) => cb(makeTx()),
     );
@@ -393,6 +435,93 @@ describe("POST /api/webhooks/clerk", () => {
       expect(insertedTables).toEqual([processedWebhooks]);
       expect(txUpdateSet).not.toHaveBeenCalled();
       expect(mockGetUser).not.toHaveBeenCalled();
+      // NEW: a new member must never delete anything
+      expect(deletedTables).toEqual([]);
+    });
+  });
+
+  // NEW: a removed team member's staff row must go, or the org could stay "available" forever
+  describe("organizationMembership.deleted", () => {
+    const MEMBER_ORG_ID = "org_test123";
+    const MEMBER_USER_ID = "user_test456";
+
+    // The shape of a real membership payload (ids are fake)
+    function membershipData() {
+      return {
+        id: "orgmem_test",
+        object: "organization_membership",
+        organization: { id: MEMBER_ORG_ID, name: "Warung Test" },
+        public_user_data: { user_id: MEMBER_USER_ID, first_name: "Test" },
+        role: "org:member",
+      };
+    }
+
+    beforeEach(() => {
+      arrangeMembership("organizationMembership.deleted", membershipData());
+    });
+
+    it("deletes only that person's staff row, scoped by org AND user", async () => {
+      const { status, text } = await send();
+      expect(status).toBe(200);
+      expect(text).toBe("OK");
+      expect(deletedTables).toEqual([staffProfiles]);
+
+      const where = deleteWhere.mock.calls[0]?.[0] as {
+        op: string;
+        conditions: Array<{ column: unknown; value: unknown }>;
+      };
+      expect(where.op).toBe("and");
+      expect(where.conditions).toHaveLength(2);
+      expect(where.conditions[0]?.column).toBe(staffProfiles.orgId);
+      expect(where.conditions[0]?.value).toBe(MEMBER_ORG_ID);
+      expect(where.conditions[1]?.column).toBe(staffProfiles.userId);
+      expect(where.conditions[1]?.value).toBe(MEMBER_USER_ID);
+    });
+
+    it("claims the event first, then deletes, and touches no org or chatbot", async () => {
+      await send();
+      expect(insertedTables).toEqual([processedWebhooks]);
+      const claimOrder = claimValues.mock.invocationCallOrder[0] as number;
+      const deleteOrder = deleteWhere.mock.invocationCallOrder[0] as number;
+      expect(claimOrder).toBeLessThan(deleteOrder);
+      expect(orgValues).not.toHaveBeenCalled();
+      expect(chatbotValues).not.toHaveBeenCalled();
+      expect(txUpdateSet).not.toHaveBeenCalled();
+    });
+
+    it("does not look up an owner email or send a welcome email", async () => {
+      await send();
+      expect(mockGetUser).not.toHaveBeenCalled();
+      expect(mockSendWelcome).not.toHaveBeenCalled();
+      expect(mockDb.update).not.toHaveBeenCalled();
+    });
+
+    it("an already-processed event deletes nothing", async () => {
+      claimReturning.mockResolvedValueOnce([]);
+      const { status, text } = await send();
+      expect(status).toBe(200);
+      expect(text).toBe("Already processed");
+      expect(deleteWhere).not.toHaveBeenCalled();
+    });
+
+    it("an unreadable payload deletes nothing, is reported to Sentry and is acknowledged", async () => {
+      arrangeMembership("organizationMembership.deleted", {
+        id: "orgmem_test",
+      });
+      const { status } = await send();
+      expect(status).toBe(200);
+      expect(deleteWhere).not.toHaveBeenCalled();
+      expect(mockCaptureMessage).toHaveBeenCalledWith(
+        "clerk webhook: unreadable membership payload",
+        expect.objectContaining({ level: "error" }),
+      );
+    });
+
+    it("answers 500 when the delete fails, so Clerk retries (the claim rolls back with it)", async () => {
+      deleteResult.mockRejectedValueOnce(new Error("neon timeout"));
+      const { status, text } = await send();
+      expect(status).toBe(500);
+      expect(text).toBe("Internal error");
     });
   });
 

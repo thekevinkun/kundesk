@@ -63,15 +63,3 @@ export async function isAnyStaffAvailable(orgId: string): Promise<boolean> {
 
   return resolveStaffAvailability(row?.total ?? 0, row?.available ?? 0);
 }
-
-// Remove one person's row (used when their membership ends) — scoped by org AND user
-export async function deleteStaffProfile(
-  orgId: string,
-  userId: string,
-): Promise<void> {
-  await db
-    .delete(staffProfiles)
-    .where(
-      and(eq(staffProfiles.orgId, orgId), eq(staffProfiles.userId, userId)),
-    );
-}
