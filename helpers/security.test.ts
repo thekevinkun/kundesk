@@ -291,6 +291,73 @@ describe("detectHandoffRequest", () => {
   });
 });
 
+// ─── detectHandoffRequest: staff and owner words ───
+
+describe("detectHandoffRequest — staff and owner words", () => {
+  // Messages a customer really types when they want a person
+  it.each([
+    "Bisa bicara dengan staf?",
+    "Bisa bicara dengan staffnya?",
+    "bisa bicara sama stafnya ga?",
+    "Bisa bicara dengan pemilik?",
+    "Bisa bicara dengan pemiliknya?",
+    "saya mau bicara dengan penjualnya",
+    "saya ingin bicara dengan owner",
+    "saya ingin bicara dengan ownernya",
+    "mau bicara langsung sama pemilik toko",
+    "mau ngomong sama CS",
+    "mau ngomong sama cs-nya",
+    "bisa chat sama petugas?",
+    "bisa bicara dengan manajer?",
+    "tolong hubungkan saya dengan admin",
+    "mau menghubungi admin",
+    "tolong sambungkan ke pemiliknya",
+    "panggilkan staf dong",
+    "hubungi admin",
+    "ada adminnya?",
+  ])("detects: %s", (message) => {
+    expect(detectHandoffRequest(message)).toBe(true);
+  });
+
+  it.each([
+    "can I speak to the owner",
+    "let me talk to a real person",
+    "I want to chat with a manager",
+    "please connect me with a human",
+  ])("detects English: %s", (message) => {
+    expect(detectHandoffRequest(message)).toBe(true);
+  });
+
+  // Questions ABOUT staff or owner are for KUN — they must never start a handoff
+  it.each([
+    "Berapa jumlah staff di sini?",
+    "Berapa banyak admin di sini?",
+    "Siapa ownernya?",
+    "Siapa pemiliknya?",
+    "Siapa penjualnya?",
+    "Staffnya ramah nggak?",
+    "Admin ada berapa orang?",
+    "Ada staffnya berapa orang?",
+    "Pemilik toko ini orang mana?",
+    "Siapa yang bisa dihubungi?",
+    "Saya mau bicara dengan orang tua saya soal pesanan ini",
+  ])("does not flag: %s", (message) => {
+    expect(detectHandoffRequest(message)).toBe(false);
+  });
+
+  it.each(["Who is the owner?", "How many staff do you have?"])(
+    "does not flag English question: %s",
+    (message) => {
+      expect(detectHandoffRequest(message)).toBe(false);
+    },
+  );
+
+  it("does not match a target word inside a longer word", () => {
+    // \b after the target — "administrasi" is not "admin"
+    expect(detectHandoffRequest("bicara dengan administrasi")).toBe(false);
+  });
+});
+
 // ─── validateUploadRequest ───
 
 describe("validateUploadRequest", () => {

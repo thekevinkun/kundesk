@@ -67,16 +67,44 @@ export function detectImportInjection(text: string): boolean {
 // ─── Human handoff request patterns ───
 // Detects when a customer explicitly wants to speak with a human agent
 // Covers Indonesian and English phrasing — bilingual SME customer base
+// ⚠️ A target word NEVER triggers a handoff alone — it must follow a talk/contact verb.
+// "Berapa jumlah staff?" and "Siapa ownernya?" are questions for KUN, not requests for a person.
+
+// Staff-like words; "-nya" covers "staffnya", "adminnya", "cs-nya"
+const STAFF_WORDS = String.raw`(?:admin|staf|staff|cs|customer\s*service|manusia|petugas|operator|pegawai|karyawan)(?:-?nya)?`;
+
+// "orang" alone is common in normal speech, so "orang tua" and "orang lain" are excluded
+const PERSON_WORD = String.raw`orang(?:-?nya)?(?!\s*(?:tua|lain))`;
+
+// Owner-like words — Indonesian customers often ask for the owner or seller directly
+const OWNER_WORDS = String.raw`(?:pemilik(?:\s+(?:toko|usaha|warung|kedai|bisnis|tempat)(?:-?nya)?)?|owner|penjual|bos|manajer|manager|pedagang)(?:-?nya)?`;
+
+// Any person a customer may want to reach; \b stops "admin" from matching inside "administrasi"
+const HANDOFF_TARGET = String.raw`(?:pihak\s+)?(?:${STAFF_WORDS}|${PERSON_WORD}|${OWNER_WORDS})\b`;
+
+// Verbs of talking: "bicara dengan", "ngomong sama", "chat ke" ...
+const TALK_VERBS = String.raw`bicara|berbicara|ngomong|bercakap|ngobrol|chat|telepon|telpon|telp`;
+
 const HANDOFF_PATTERNS = [
-  /bicara\s+(sama|dengan|ke)\s+(admin|staff|manusia|orang|cs|operator)/i,
-  /hubungi\s+(admin|staff|cs|operator)/i,
-  /minta\s+(bicara|ngobrol|chat)\s+(sama|dengan|ke)\s+(manusia|orang|admin|staff)/i,
-  /tolong\s+(sambungkan|hubungkan)\s+(ke|sama|dengan)\s+(admin|staff|manusia|orang)/i,
-  /ada\s+(manusia|orang|admin|staff)(nya|\s+nya|\s+yang\s+bisa\s+bantu)/i,
-  /bisa\s+(bicara|ngobrol|chat)\s+(sama|dengan)\s+(manusia|orang|admin|staff)/i,
-  /speak\s+to\s+(a\s+)?(human|agent|staff|person|admin)/i,
-  /talk\s+to\s+(an?\s+)?(human|agent|staff|person|admin)/i,
-  /connect\s+me\s+(to|with)\s+(a\s+)?(human|agent|staff|person)/i,
+  // "bisa bicara dengan staf?", "mau ngomong sama owner", "bicara langsung sama pemilik toko"
+  new RegExp(
+    String.raw`\b(?:${TALK_VERBS})\s+(?:langsung\s+)?(?:sama|dengan|ke|pada)\s+(?:langsung\s+)?${HANDOFF_TARGET}`,
+    "i",
+  ),
+  // "hubungi admin", "tolong hubungkan saya dengan admin", "mau menghubungi pemilik", "panggilkan staf"
+  // \b before the verb keeps "dihubungi" (a passive question) from matching
+  new RegExp(
+    String.raw`\b(?:(?:meng)?hubung(?:i|in|kan)|sambung(?:kan|in)|panggil(?:kan|in)?)\s+(?:(?:saya|aku|gue|gw)\s+)?(?:(?:ke|sama|dengan|pada)\s+)?${HANDOFF_TARGET}`,
+    "i",
+  ),
+  // "ada adminnya?" — but not "ada staffnya berapa orang?" (a question about headcount)
+  /\bada\s+(?:admin|staf|staff|cs|manusia|orang|petugas|operator)(?:nya|\s+nya)\b(?!\s+(?:berapa|siapa|jumlah))/i,
+  // "ada admin yang bisa bantu?"
+  /\bada\s+(?:admin|staf|staff|cs|manusia|orang|petugas|operator)\s+yang\s+bisa\s+(?:bantu|membantu)/i,
+  // English: "speak to a human", "talk to the owner", "chat with a real person"
+  /\b(?:speak|talk|chat)\s+(?:to|with)\s+(?:(?:a|an|the|your)\s+)?(?:real\s+)?(?:human|agent|staff|person|admin|owner|manager|representative|someone)\b/i,
+  // English: "connect me to a human"
+  /\bconnect\s+me\s+(?:to|with)\s+(?:(?:a|an|the)\s+)?(?:real\s+)?(?:human|agent|staff|person|admin|owner|manager|representative)\b/i,
 ] as const;
 
 // Returns true if the customer is requesting a human handoff
