@@ -13,6 +13,7 @@ import {
   orgs,
   processedWebhooks,
 } from "@/lib/db/schema";
+import { ADMIN_UNAVAILABLE_REPLY } from "@/lib/constants/handoff-messages";
 import { POST } from "./route";
 
 // Hoisted so the vi.mock factories below can reference them (rule 163)
@@ -42,6 +43,8 @@ const m = vi.hoisted(() => ({
   retrieveContext: vi.fn(),
   buildSystemPrompt: vi.fn(),
   getBusinessProfileData: vi.fn(),
+  isAnyStaffAvailable: vi.fn(),
+  captureException: vi.fn(),
   // Spies on what the fake chains receive
   selectWhere: vi.fn(),
   markerValues: vi.fn(),
@@ -68,7 +71,10 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 vi.mock("@/lib/posthog", () => ({ trackEvent: m.trackEvent }));
-vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
+vi.mock("@sentry/nextjs", () => ({ captureException: m.captureException }));
+vi.mock("@/lib/db/queries/staff", () => ({
+  isAnyStaffAvailable: m.isAnyStaffAvailable,
+}));
 vi.mock("@/lib/email", () => ({
   sendUsageWarningEmail: m.sendUsageWarningEmail,
 }));
@@ -294,6 +300,8 @@ describe("POST /api/chat — handoff request and human mode", () => {
     m.cachedChatbot.mockResolvedValue(CHATBOT);
     m.detectInjection.mockReturnValue(false);
     m.detectHandoff.mockReturnValue(false);
+    // Default: somebody is available, so every existing test keeps the handoff behaviour it pins
+    m.isAnyStaffAvailable.mockResolvedValue(true);
     // The route calls .catch() on all of these, so the defaults must be real promises
     m.createNotification.mockResolvedValue(undefined);
     m.triggerOrgEvent.mockResolvedValue(undefined);
@@ -905,6 +913,236 @@ describe("POST /api/chat — handoff request and human mode", () => {
 
         expect(m.messageValues).toHaveBeenCalledTimes(1);
       });
+    });
+  });
+
+  describe("step 6b — nobody on the team is available", () => {
+    // db.select().from().where().limit() — the fresh quota read (step 8)
+    function queueQuota(row: Row): void {
+      m.select.mockReturnValueOnce({
+        from: () => ({
+          where: () => ({ limit: () => Promise.resolve([row]) }),
+        }),
+      });
+    }
+
+    // db.select().from().where().orderBy().limit() — the history read (step 10)
+    function queueHistory(rows: Row[]): void {
+      m.select.mockReturnValueOnce({
+        from: () => ({
+          where: () => ({
+            orderBy: () => ({ limit: () => Promise.resolve(rows) }),
+          }),
+        }),
+      });
+    }
+
+    beforeEach(() => {
+      m.detectHandoff.mockReturnValue(true);
+      m.isAnyStaffAvailable.mockResolvedValue(false);
+      m.cachedProfile.mockResolvedValue({ block: null, hours: [] });
+      // The canned turn saves through the same one-shot transaction as an AI turn
+      m.transaction.mockImplementation(
+        async (cb: (tx: unknown) => Promise<unknown>) =>
+          cb({
+            insert: () => ({
+              values: (values: Row) => {
+                m.messageValues(values);
+                return Promise.resolve(undefined);
+              },
+            }),
+            update: (table: unknown) => ({
+              set: (values: Row) => {
+                m.updateSet(table, values);
+                return {
+                  where: (arg: unknown) => {
+                    m.updateWhere(table, arg);
+                    return Promise.resolve(undefined);
+                  },
+                };
+              },
+            }),
+          }),
+      );
+      queueConversation(EXISTING_AI);
+      queueQuota({ messagesUsed: 10, messagesLimit: 100 });
+      queueHistory([]);
+    });
+
+    it("asks about the org's availability before anything else is written", async () => {
+      await POST(chatReq());
+
+      expect(m.isAnyStaffAvailable).toHaveBeenCalledWith("org_a");
+      expect(m.isAnyStaffAvailable).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers with the canned reply and a done event, with no handoff state", async () => {
+      const res = await POST(chatReq());
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Content-Type")).toBe("text/event-stream");
+      expect(await readEvents(res)).toEqual([
+        { token: ADMIN_UNAVAILABLE_REPLY },
+        { done: true, conversationId: 7, channelToken: "tok-7" },
+      ]);
+    });
+
+    it("starts no handoff: status untouched, no takeover event, no staff notification, nothing tracked", async () => {
+      await POST(chatReq());
+
+      expect(updatesOf(conversations)).toHaveLength(0);
+      expect(m.triggerOrgEvent).not.toHaveBeenCalledWith(
+        "org_a",
+        "conversation:takeover",
+        expect.anything(),
+      );
+      expect(m.createNotification).not.toHaveBeenCalled();
+      expect(m.trackEvent).not.toHaveBeenCalledWith(
+        "org_a",
+        "handoff_requested",
+        expect.anything(),
+      );
+    });
+
+    it("saves the customer's message and the canned reply, and counts the message once", async () => {
+      const res = await POST(chatReq());
+      await res.text();
+
+      expect(m.messageValues).toHaveBeenNthCalledWith(1, {
+        orgId: "org_a",
+        conversationId: 7,
+        role: "user",
+        content: HANDOFF_MESSAGE,
+      });
+      expect(m.messageValues).toHaveBeenNthCalledWith(2, {
+        orgId: "org_a",
+        conversationId: 7,
+        role: "assistant",
+        content: ADMIN_UNAVAILABLE_REPLY,
+        responseTimeMs: null,
+      });
+      expect(m.updateSet).toHaveBeenCalledWith(orgs, INCREMENT_SET);
+      expect(updatesOf(orgs)).toHaveLength(1);
+    });
+
+    it("saves the reply BEFORE the done event reaches the customer", async () => {
+      const res = await POST(chatReq());
+      await res.text();
+
+      // The stream only closes after the save finished
+      expect(m.messageValues).toHaveBeenCalledTimes(2);
+    });
+
+    it("never calls the model or the knowledge base", async () => {
+      const res = await POST(chatReq());
+      await res.text();
+
+      expect(m.retrieveContext).not.toHaveBeenCalled();
+    });
+
+    // CHARACTERIZATION — the canned turn is a normal KUN turn, so a full quota still answers 402
+    it("a full quota still blocks it with 402 and saves nothing", async () => {
+      m.select.mockReset();
+      queueConversation(EXISTING_AI);
+      queueQuota({ messagesUsed: 100, messagesLimit: 100 });
+
+      const res = await POST(chatReq());
+
+      expect(res.status).toBe(402);
+      expect(m.messageValues).not.toHaveBeenCalled();
+    });
+
+    it("a first message creates the conversation as a normal AI one, never flagged as handed off", async () => {
+      m.select.mockReset();
+      queueConversation(null);
+      queueQuota({ messagesUsed: 10, messagesLimit: 100 });
+      queueHistory([]);
+      state.conversationRows = [{ id: 42, channelToken: "tok-new" }];
+
+      const res = await POST(chatReq());
+
+      expect(m.conversationValues).toHaveBeenCalledWith({
+        orgId: "org_a",
+        sessionId: "sess-1",
+        deliveryChannel: "web_widget",
+        handoffStatus: "ai",
+        channelToken: expect.any(String),
+      });
+      expect(m.triggerOrgEvent).toHaveBeenCalledWith(
+        "org_a",
+        "conversation:new",
+        { conversationId: 42, sessionId: "sess-1" },
+      );
+      expect(await readEvents(res)).toEqual([
+        { token: ADMIN_UNAVAILABLE_REPLY },
+        { done: true, conversationId: 42, channelToken: "tok-new" },
+      ]);
+    });
+  });
+
+  describe("step 6b — the availability check itself", () => {
+    beforeEach(() => {
+      m.detectHandoff.mockReturnValue(true);
+    });
+
+    it("runs BEFORE the first handoff write when somebody is available", async () => {
+      queueConversation(EXISTING_AI);
+
+      await POST(chatReq());
+
+      expect(m.isAnyStaffAvailable).toHaveBeenCalledWith("org_a");
+      expectAscending([
+        orderOf(m.isAnyStaffAvailable, () => true),
+        orderOf(m.updateSet, (call) => call[0] === conversations),
+      ]);
+      // Somebody is available: the handoff starts as before
+      expect(m.updateSet).toHaveBeenCalledWith(conversations, {
+        handoffStatus: "pending_handoff",
+        wasHandedOff: true,
+      });
+    });
+
+    // CHARACTERIZATION — a broken check must never block a customer from reaching staff
+    it("fails open: if the check throws, the handoff proceeds and the error goes to Sentry", async () => {
+      queueConversation(EXISTING_AI);
+      m.isAnyStaffAvailable.mockRejectedValueOnce(new Error("neon timeout"));
+
+      const res = await POST(chatReq());
+
+      expect(res.status).toBe(200);
+      expect(m.updateSet).toHaveBeenCalledWith(conversations, {
+        handoffStatus: "pending_handoff",
+        wasHandedOff: true,
+      });
+      expect(m.captureException).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          tags: { area: "chat-staff-availability" },
+        }),
+      );
+    });
+
+    it.each([
+      ["human", EXISTING_HUMAN],
+      ["pending_handoff", EXISTING_PENDING],
+    ])(
+      "is not even asked for a %s conversation (no new handoff can start)",
+      async (_status, existing) => {
+        queueConversation(existing);
+
+        await POST(chatReq());
+
+        expect(m.isAnyStaffAvailable).not.toHaveBeenCalled();
+      },
+    );
+
+    it("is not asked when the message is not a handoff request", async () => {
+      m.detectHandoff.mockReturnValue(false);
+      queueConversation(EXISTING_HUMAN);
+
+      await POST(chatReq({ message: "halo kak" }));
+
+      expect(m.isAnyStaffAvailable).not.toHaveBeenCalled();
     });
   });
 });

@@ -9,6 +9,8 @@ import { sendUsageWarningEmail } from "@/lib/email";
 import { createNotification } from "@/lib/db/queries/dashboard";
 import { retrieveContext, buildSystemPrompt } from "@/lib/ai/rag";
 import { getBusinessProfileData } from "@/lib/db/queries/knowledge";
+import { isAnyStaffAvailable } from "@/lib/db/queries/staff";
+import { ADMIN_UNAVAILABLE_REPLY } from "@/lib/constants/handoff-messages";
 import {
   orgs,
   chatbots,
@@ -235,6 +237,49 @@ async function fireUsageUpdated(
   );
 }
 
+// ─── Staff availability — fails OPEN ───
+// A broken availability check must never stop a customer from reaching staff:
+// on any error the handoff proceeds exactly as it did before this check existed
+async function checkStaffAvailable(orgId: string): Promise<boolean> {
+  try {
+    return await isAnyStaffAvailable(orgId);
+  } catch (err) {
+    console.error("[chat] Failed to check staff availability:", err);
+    Sentry.captureException(err, {
+      tags: { area: "chat-staff-availability" },
+      extra: { orgId },
+    });
+    return true;
+  }
+}
+
+// ─── Canned stream ───
+// Streams a fixed reply without calling the model, in the same SSE shape as an AI answer
+// The reply is saved BEFORE the done event so the serverless function cannot exit mid-write
+function createCannedStream(
+  text: string,
+  encoder: TextEncoder,
+  conversationId: number,
+  channelToken: string,
+  onComplete: (fullResponse: string) => Promise<void>,
+): ReadableStream {
+  return new ReadableStream({
+    async start(controller) {
+      // The customer sees the text at once; the save follows
+      controller.enqueue(
+        encoder.encode(`data: ${JSON.stringify({ token: text })}\n\n`),
+      );
+      await onComplete(text);
+      controller.enqueue(
+        encoder.encode(
+          `data: ${JSON.stringify({ done: true, conversationId, channelToken })}\n\n`,
+        ),
+      );
+      controller.close();
+    },
+  });
+}
+
 // ─── Main handler ───
 export async function POST(request: NextRequest) {
   const encoder = new TextEncoder();
@@ -387,9 +432,25 @@ export async function POST(request: NextRequest) {
   // ── 6b. Handoff request detection — runs before conversation creation ──
   // Handles both first-message and existing-conversation handoff requests
   // Creates conversation immediately with pending_handoff status if needed
-  if (detectHandoffRequest(message)) {
+  const handoffRequested = detectHandoffRequest(message);
+
+  // A handoff can only START from AI mode (rule 94); a conversation already with staff falls through to step 7
+  const canStartHandoff =
+    handoffRequested &&
+    (currentHandoffStatus === "ai" || currentHandoffStatus === null);
+
+  // Ask the database only when a handoff could really start; fails open if the check breaks
+  const staffAvailable = canStartHandoff
+    ? await checkStaffAvailable(org.id)
+    : true;
+
+  // Nobody is available: no handoff. The turn continues as a normal KUN turn (steps 8–13)
+  // and step 13 answers it with the canned reply instead of calling the model
+  const adminUnavailable = canStartHandoff && !staffAvailable;
+
+  if (handoffRequested) {
     // Use already-fetched status — no second DB query
-    if (currentHandoffStatus === "ai" || currentHandoffStatus === null) {
+    if (canStartHandoff && staffAvailable) {
       let conversationId: number;
       let channelToken: string;
 
@@ -739,7 +800,11 @@ export async function POST(request: NextRequest) {
   const [contextChunks, profile] = await Promise.all([
     // Same rule as the profile below: a retrieval failure must not break chat. KUN answers with
     // no context (its normal "I don't have that information" path) and Sentry gets the error.
-    retrieveContext(message, org.id).catch((err: unknown) => {
+    // The canned reply never uses the knowledge base, so skip the embedding call (it costs money)
+    (adminUnavailable
+      ? Promise.resolve<string[]>([])
+      : retrieveContext(message, org.id)
+    ).catch((err: unknown) => {
       console.error("[chat] Failed to retrieve context:", err);
       Sentry.captureException(err, {
         tags: { area: "chat-retrieval" },
@@ -889,6 +954,27 @@ export async function POST(request: NextRequest) {
       console.error("[chat] Failed to save messages after stream:", err);
     }
   };
+
+  // Admin switched off: answer with the canned reply (mock mode too, so it can be tested without OpenAI)
+  // It goes through the same one-shot handler as an AI turn, so the message is stored and counted
+  if (adminUnavailable) {
+    return new Response(
+      createCannedStream(
+        ADMIN_UNAVAILABLE_REPLY,
+        encoder,
+        conversationId,
+        channelToken,
+        handleStreamComplete,
+      ),
+      {
+        headers: {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+          Connection: "keep-alive",
+        },
+      },
+    );
+  }
 
   const stream =
     env.aiMode === "mock"
