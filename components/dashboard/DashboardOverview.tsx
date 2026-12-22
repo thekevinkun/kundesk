@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth, useOrganization } from "@clerk/nextjs";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
@@ -99,6 +99,7 @@ const DashboardOverview = ({
   initialDashboardCharts,
   initialKnowledgeItems,
 }: DashboardOverviewProps) => {
+  const { organization } = useOrganization();
   const { data: overview } = useQuery({
     queryKey: ["dashboard", orgId, "live-overview"],
     queryFn: getLiveOverviewSnapshotAction,
@@ -106,6 +107,8 @@ const DashboardOverview = ({
     initialDataUpdatedAt: 0,
     staleTime: 0,
     refetchOnWindowFocus: false,
+    // Server actions resolve the active org; don't let an org transition populate this key early.
+    enabled: organization?.id === orgId,
     // Safety net for a missed Pusher event; TanStack pauses this while hidden.
     refetchInterval: 60_000,
   });

@@ -5,6 +5,7 @@ import { usePusherChannel } from "./use-pusher-channel";
 
 const pusherMock = vi.hoisted(() => ({
   connectionHandlers: new Map<string, (value: unknown) => void>(),
+  channelHandlers: new Map<string, (value: unknown) => void>(),
   subscribe: vi.fn(),
   disconnect: vi.fn(),
   unsubscribe: vi.fn(),
@@ -20,7 +21,9 @@ vi.mock("pusher-js", () => ({
     };
 
     subscribe = pusherMock.subscribe.mockImplementation(() => ({
-      bind: vi.fn(),
+      bind: (event: string, handler: (value: unknown) => void) => {
+        pusherMock.channelHandlers.set(event, handler);
+      },
       unbind_all: vi.fn(),
     }));
 
@@ -34,6 +37,7 @@ describe("usePusherChannel connection recovery", () => {
     vi.stubEnv("NEXT_PUBLIC_PUSHER_KEY", "test-key");
     vi.stubEnv("NEXT_PUBLIC_PUSHER_CLUSTER", "ap1");
     pusherMock.connectionHandlers.clear();
+    pusherMock.channelHandlers.clear();
     pusherMock.subscribe.mockClear();
   });
 
@@ -62,6 +66,28 @@ describe("usePusherChannel connection recovery", () => {
       previous: "connected",
       current: "connected",
     });
+
+    expect(onConnectionActive).toHaveBeenCalledTimes(1);
+  });
+
+  it("reconciles after private-channel authorization succeeds", async () => {
+    const queryClient = new QueryClient();
+    const onConnectionActive = vi.fn();
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+
+    renderHook(
+      () => usePusherChannel("org_test", { onConnectionActive }),
+      { wrapper },
+    );
+
+    await waitFor(() =>
+      expect(
+        pusherMock.channelHandlers.has("pusher:subscription_succeeded"),
+      ).toBe(true),
+    );
+    pusherMock.channelHandlers.get("pusher:subscription_succeeded")?.({});
 
     expect(onConnectionActive).toHaveBeenCalledTimes(1);
   });

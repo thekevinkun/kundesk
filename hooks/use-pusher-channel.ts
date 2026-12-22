@@ -187,6 +187,13 @@ export function usePusherChannel(
       const channelName = `private-org-${orgId}`;
       const channel = pusher.subscribe(channelName);
 
+      // The socket can be connected before private-channel authorization finishes.
+      // Reconcile once this org's channel is actually subscribed, including after
+      // a reconnect where events may have been missed during authorization.
+      channel.bind("pusher:subscription_succeeded", () => {
+        stableRef.current.callbacks?.onConnectionActive?.();
+      });
+
       channel.bind(
         EVENTS.CONVERSATION_NEW,
         (data: { conversationId: number; sessionId: string }) => {
