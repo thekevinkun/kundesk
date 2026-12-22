@@ -7,7 +7,8 @@ import { describe, it, expect, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/ai/embed", () => ({ embedText: vi.fn() }));
 
-import { buildSystemPrompt } from "./rag";
+import { buildSystemPrompt, HANDOFF_HINT_COMMAND } from "./rag";
+import { detectHandoffRequest } from "@/helpers/security";
 import type { ChatbotConfig } from "@/types/chat";
 import type { HoursSchedule } from "@/types/knowledge";
 
@@ -173,5 +174,46 @@ describe("buildSystemPrompt clock", () => {
     expect(buildSystemPrompt(config, [], { now: MONDAY_NOON })).toContain(
       "WIB (UTC+7)",
     );
+  });
+});
+
+describe("buildSystemPrompt handoff hint", () => {
+  it("tells KUN to teach the customer how to reach an admin when it cannot answer", () => {
+    const prompt = buildSystemPrompt(config, [], base);
+
+    expect(prompt).toContain(
+      `bicara dengan admin dengan mengetik "${HANDOFF_HINT_COMMAND}" di chat ini`,
+    );
+  });
+
+  it("keeps the business-contact suggestion before the hint", () => {
+    const prompt = buildSystemPrompt(config, [], base);
+
+    expect(prompt.indexOf("menghubungi bisnis langsung")).toBeLessThan(
+      prompt.indexOf(HANDOFF_HINT_COMMAND),
+    );
+  });
+
+  it("limits the hint to answers KUN could not give", () => {
+    expect(buildSystemPrompt(config, [], base)).toContain(
+      "jangan menambahkannya pada jawaban yang berhasil",
+    );
+  });
+
+  it("is present with and without a profile", () => {
+    const withProfile = buildSystemPrompt(config, [], {
+      ...base,
+      profileBlock: PROFILE,
+    });
+
+    expect(withProfile).toContain(`mengetik "${HANDOFF_HINT_COMMAND}"`);
+    expect(buildSystemPrompt(config, [], base)).toContain(
+      `mengetik "${HANDOFF_HINT_COMMAND}"`,
+    );
+  });
+
+  // The whole point: what KUN tells customers to type must really start a handoff
+  it("teaches a command the real handoff detector matches", () => {
+    expect(detectHandoffRequest(HANDOFF_HINT_COMMAND)).toBe(true);
   });
 });
