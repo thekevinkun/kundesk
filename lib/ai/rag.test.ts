@@ -217,3 +217,30 @@ describe("buildSystemPrompt handoff hint", () => {
     expect(detectHandoffRequest(HANDOFF_HINT_COMMAND)).toBe(true);
   });
 });
+
+describe("buildSystemPrompt when no admin is available", () => {
+  const unavailable = { ...base, adminAvailable: false };
+
+  it("drops the hint, so the command never appears in the prompt", () => {
+    const prompt = buildSystemPrompt(config, [], unavailable);
+
+    expect(prompt).not.toContain(HANDOFF_HINT_COMMAND);
+    expect(prompt).not.toContain("tambahkan satu kalimat penutup");
+  });
+
+  it("tells KUN not to offer an admin, but still to point to the business", () => {
+    const prompt = buildSystemPrompt(config, [], unavailable);
+
+    expect(prompt).toContain("Admin sedang tidak tersedia");
+    expect(prompt).toContain("menghubungi bisnis langsung");
+  });
+
+  it("keeps the hint when an admin is available, or when nothing is said", () => {
+    const hint = `mengetik "${HANDOFF_HINT_COMMAND}"`;
+
+    expect(
+      buildSystemPrompt(config, [], { ...base, adminAvailable: true }),
+    ).toContain(hint);
+    expect(buildSystemPrompt(config, [], base)).toContain(hint);
+  });
+});

@@ -77,6 +77,7 @@ vi.mock("@/lib/email", () => ({
 vi.mock("@/lib/db/queries/dashboard", () => ({
   createNotification: m.createNotification,
 }));
+vi.mock("@/lib/db/queries/staff", () => ({ isAnyStaffAvailable: vi.fn() }));
 vi.mock("@/lib/ai/rag", () => ({
   retrieveContext: m.retrieveContext,
   buildSystemPrompt: m.buildSystemPrompt,

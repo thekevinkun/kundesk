@@ -44,7 +44,10 @@ export type SystemPromptOptions = {
   hours?: HoursSchedule[] | undefined;
   // Injectable clock so tests can pin the time
   now?: Date | undefined;
-  isFirstMessage?: boolean; // true when this is the conversation's first user turn — controls greeting behavior
+  // true when this is the conversation's first user turn — controls greeting behavior
+  isFirstMessage?: boolean;
+  // false when nobody on the team is switched on — KUN then must not offer "hubungi admin"; missing counts as available
+  adminAvailable?: boolean | undefined;
 };
 
 // A conversation session

@@ -42,6 +42,7 @@ const m = vi.hoisted(() => ({
   openaiCreate: vi.fn(),
   openaiCtor: vi.fn(),
   captureException: vi.fn(),
+  isAnyStaffAvailable: vi.fn(),
   // Spies on what the fake chains receive
   selectWhere: vi.fn(),
   historyOrderBy: vi.fn(),
@@ -66,6 +67,9 @@ vi.mock("@/lib/db", () => ({
 }));
 vi.mock("@/lib/posthog", () => ({ trackEvent: m.trackEvent }));
 vi.mock("@sentry/nextjs", () => ({ captureException: m.captureException }));
+vi.mock("@/lib/db/queries/staff", () => ({
+  isAnyStaffAvailable: m.isAnyStaffAvailable,
+}));
 vi.mock("@/lib/email", () => ({
   sendUsageWarningEmail: m.sendUsageWarningEmail,
 }));
@@ -327,6 +331,8 @@ describe("POST /api/chat — building the AI request", () => {
     m.retrieveContext.mockResolvedValue([]);
     m.cachedProfile.mockResolvedValue({ block: null, hours: [] });
     m.buildSystemPrompt.mockReturnValue("SYSTEM PROMPT");
+    // Default: somebody on the team is available, so KUN keeps offering "hubungi admin"
+    m.isAnyStaffAvailable.mockResolvedValue(true);
     m.openaiCreate.mockResolvedValue(streamOf([]));
 
     // Fake inserts: only the tables this path may touch. Anything else throws, so an unexpected
@@ -724,8 +730,63 @@ describe("POST /api/chat — building the AI request", () => {
           profileBlock: "Alamat: Jl. Mawar",
           hours: [],
           isFirstMessage: true,
+          adminAvailable: true,
         },
       );
+    });
+
+    it("tells the prompt builder when nobody on the team is available", async () => {
+      setup(EXISTING_AI, []);
+      m.isAnyStaffAvailable.mockResolvedValueOnce(false);
+
+      await send();
+
+      expect(m.isAnyStaffAvailable).toHaveBeenCalledWith("org_a");
+      expect(m.buildSystemPrompt).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ adminAvailable: false }),
+      );
+    });
+
+    // CHARACTERIZATION — a broken availability check must never change KUN's answer: the hint stays on
+    it("fails open: a failing availability check keeps the hint on and alerts Sentry", async () => {
+      setup(EXISTING_AI, []);
+      const boom = new Error("neon timeout");
+      m.isAnyStaffAvailable.mockRejectedValueOnce(boom);
+
+      const { res } = await send();
+
+      expect(res.status).toBe(200);
+      expect(m.captureException).toHaveBeenCalledWith(boom, {
+        tags: { area: "chat-staff-availability" },
+        extra: { orgId: "org_a" },
+      });
+      expect(m.buildSystemPrompt).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ adminAvailable: true }),
+      );
+    });
+
+    it("starts the availability lookup while retrieval is still pending (they run in parallel)", async () => {
+      setup(EXISTING_AI, []);
+      let release!: (chunks: string[]) => void;
+      m.retrieveContext.mockReturnValueOnce(
+        new Promise<string[]>((resolve) => {
+          release = resolve;
+        }),
+      );
+
+      const pending = POST(chatReq());
+      await until(() => m.isAnyStaffAvailable.mock.calls.length > 0);
+
+      // Retrieval has not resolved, yet the availability lookup already started
+      expect(m.isAnyStaffAvailable).toHaveBeenCalledTimes(1);
+      expect(m.buildSystemPrompt).not.toHaveBeenCalled();
+
+      release(["chunk"]);
+      await (await pending).text();
     });
 
     it("passes the per-org language, accent colour and custom prompt through", async () => {

@@ -242,7 +242,8 @@ async function fireUsageUpdated(
 // on any error the handoff proceeds exactly as it did before this check existed
 async function checkStaffAvailable(orgId: string): Promise<boolean> {
   try {
-    return await isAnyStaffAvailable(orgId);
+    // Only an explicit false means "nobody available" — anything else keeps handoffs working
+    return (await isAnyStaffAvailable(orgId)) !== false;
   } catch (err) {
     console.error("[chat] Failed to check staff availability:", err);
     Sentry.captureException(err, {
@@ -797,7 +798,7 @@ export async function POST(request: NextRequest) {
   // ── 11. RAG context + business profile ──
   // Independent lookups — run in parallel so the profile adds no extra latency.
   // A profile failure must never break chat: fall back to "no profile" (the prompt is then unchanged)
-  const [contextChunks, profile] = await Promise.all([
+  const [contextChunks, profile, adminAvailable] = await Promise.all([
     // Same rule as the profile below: a retrieval failure must not break chat. KUN answers with
     // no context (its normal "I don't have that information" path) and Sentry gets the error.
     // The canned reply never uses the knowledge base, so skip the embedding call (it costs money)
@@ -819,6 +820,10 @@ export async function POST(request: NextRequest) {
         return { block: null, hours: [] };
       },
     ),
+
+    // Is anyone on the team switched on? Decides whether the prompt may offer "hubungi admin".
+    // Fails open (true), and a canned turn already knows the answer is no — no second query
+    adminUnavailable ? Promise.resolve(false) : checkStaffAvailable(org.id),
   ]);
 
   // ── 12. Build system prompt ──
@@ -849,6 +854,8 @@ export async function POST(request: NextRequest) {
       hours: profile.hours,
       // conversationHistory is built in step 10, before this call — length 0 means this is turn 1
       isFirstMessage: conversationHistory.length === 0,
+      // false removes the "type hubungi admin" hint from KUN's fallback
+      adminAvailable,
     },
   );
 

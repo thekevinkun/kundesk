@@ -1033,6 +1033,18 @@ describe("POST /api/chat — handoff request and human mode", () => {
       expect(m.messageValues).toHaveBeenCalledTimes(2);
     });
 
+    it("tells the prompt builder nobody is available, without asking the database a second time", async () => {
+      const res = await POST(chatReq());
+      await res.text();
+
+      expect(m.buildSystemPrompt).toHaveBeenCalledWith(
+        expect.anything(),
+        [],
+        expect.objectContaining({ adminAvailable: false }),
+      );
+      expect(m.isAnyStaffAvailable).toHaveBeenCalledTimes(1);
+    });
+
     it("never calls the model or the knowledge base", async () => {
       const res = await POST(chatReq());
       await res.text();
@@ -1135,6 +1147,19 @@ describe("POST /api/chat — handoff request and human mode", () => {
         expect(m.isAnyStaffAvailable).not.toHaveBeenCalled();
       },
     );
+
+    // CHARACTERIZATION — only an explicit false means "nobody available"
+    it("treats anything other than an explicit false as available", async () => {
+      queueConversation(EXISTING_AI);
+      m.isAnyStaffAvailable.mockResolvedValueOnce(undefined);
+
+      await POST(chatReq());
+
+      expect(m.updateSet).toHaveBeenCalledWith(conversations, {
+        handoffStatus: "pending_handoff",
+        wasHandedOff: true,
+      });
+    });
 
     it("is not asked when the message is not a handoff request", async () => {
       m.detectHandoff.mockReturnValue(false);
