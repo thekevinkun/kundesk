@@ -1,8 +1,8 @@
 # Kundesk Live Update & Chat Fixes Supplement
 
 > **Document Type:** Supplementary — read alongside `kundesk-phase-handoff.md`, not instead of it.
-> **Covers:** Work done after Phase 12e. Two merged PRs + ongoing work.
-> **Last Updated:** June 2026
+> **Covers:** Historical live chat/dashboard fixes and the December 2026 dashboard recovery follow-up.
+> **Last Updated:** December 22, 2026
 
 ---
 
@@ -10,7 +10,7 @@
 
 ### 1. Dashboard Live Update (The Big One)
 
-**Problem:** Stats, charts, and conversation panel never updated while staying on the dashboard. Everything only updated after switching tabs — because `refetchOnWindowFocus` was the only thing triggering refetches.
+**Original problem (June 2026):** Dashboard stats, charts, and conversations did not reliably update in place. The work below fixed duplicate subscriptions, stale closures, and event ordering. The global `refetchOnWindowFocus: false` setting was kept so focus refetch would not hide the underlying event-delivery problem.
 
 **Root causes found and fixed (in order of discovery):**
 
@@ -62,6 +62,26 @@ let chartInvalidateTimer: ReturnType<typeof setTimeout> | null = null;
 
 #### F. `RecentConversationsPanel` — now self-fetching
 Removed the prop-drilling pattern (`newConversation`, `latestMessage`, `latestStatusUpdate` props from `DashboardOverview`). Panel now has its own `useQuery(["conversations", "recent"])`. `PusherProvider` invalidates this key on every relevant event.
+
+#### G. Dashboard recovery after a missed Pusher event (December 2026)
+
+**Problem:** The dashboard could still show old data after the browser suspended the tab or temporarily lost its Pusher connection. Pusher does not replay events missed while disconnected. Since focus refetch is disabled, the cached dashboard could stay stale until another action caused a fetch.
+
+**Fix:** Keep Pusher as the fast update signal, then reconcile the dashboard from database-backed queries when the browser returns to the tab or the socket reconnects. The provider invalidates the org's dashboard queries and the recent, unread, pending, and awaiting-reply conversation queries on `visibilitychange` to `visible` and on Pusher connection recovery. `usePusherChannel` also calls the recovery callback on `pusher:subscription_succeeded`, because the socket can connect before private-channel authorization finishes. This covers initial subscription and resubscription after reconnect.
+
+The live overview query also refetches every 60 seconds as a safety net while visible. It is enabled only when Clerk's active organization matches the organization id used in the query key; this prevents an org-switch response from being cached under the previous organization's key.
+
+```ts
+// use-pusher-channel.ts — reconcile after private channel auth/subscription succeeds
+channel.bind("pusher:subscription_succeeded", () => {
+  stableRef.current.callbacks?.onConnectionActive?.();
+});
+
+// pusher-provider.tsx — recover when a backgrounded dashboard becomes visible
+if (document.visibilityState === "visible") reconcileDashboard();
+```
+
+Pusher remains a signal, not the source of truth. Reconciliation refetches committed server data, and the periodic overview refresh covers a missed signal if the browser does not report a useful reconnect transition.
 
 ---
 
@@ -211,20 +231,25 @@ WIB (`Asia/Jakarta`) used as default — covers most Indonesian SMEs. If owner t
 
 | Key | Invalidated by | `staleTime` | `refetchInterval` |
 |---|---|---|---|
-| `["dashboard", orgId, "stats"]` | `handleUsageUpdated` (immediate) | 0 | — |
-| `["dashboard", orgId, "charts"]` | `handleUsageUpdated` (2s debounce) | 0 | — |
-| `["conversations", "recent"]` | `handleMessage`, `handleTakeover`, `handleReturn`, `handleConversationNew` | 0 | — |
-| `["conversations", "pending-count"]` | `handleTakeover`, `handleReturn`, `handleDismiss`, staff actions | 60s | 60s |
-| `["conversations", "human-unread"]` | `handleMessage`, `handleTakeover`, `handleReturn`, `handleStaffReplied`, row click | 0 | 60s |
+| `["dashboard", orgId, "live-overview"]` | conversation and usage events; reconnect; tab visible | 0 | 60s |
+| `["dashboard", orgId, "live-conversation"]` (including pinned key) | conversation events; reconnect; tab visible | 0 | — |
+| `["dashboard", orgId, "recent-knowledge"]` | `document:updated`; reconnect; tab visible | 0 | — |
+| `["dashboard", orgId, "charts"]` | `usage:updated` (2s debounce); reconnect; tab visible | 0 | — |
+| `["conversations", "recent"]` | conversation events; reconnect; tab visible | 0 | — |
+| `["conversations", "pending-count", orgId]` | `handleTakeover`, `handleReturn`, `handleDismiss`, staff actions; reconnect; tab visible | 60s | 60s |
+| `["conversations", "human-unread"]` | message and staff actions; reconnect; tab visible | 0 | 60s |
+| `["conversations", "awaiting-reply", orgId]` | conversation events; reconnect; tab visible | 0 | 60s |
 
 ### Files Changed Across These PRs
 
 ```
-hooks/use-pusher-channel.ts                           — stableRef pattern, [orgId] dep only
-components/providers/pusher-provider.tsx              — all invalidation, module-level chart timer
+hooks/use-pusher-channel.ts                           — stableRef pattern, [orgId] dep only, subscription recovery callback
+components/providers/pusher-provider.tsx              — all invalidation, module-level chart timer, reconnect/visibility reconciliation
+hooks/use-pusher-channel.test.tsx                     — connection and subscription recovery tests
+components/providers/pusher-provider.test.tsx          — visibility/reconnect query invalidation tests
 components/providers/accent-color-provider.tsx        — new, synchronous color apply + cleanup
 components/providers/query-provider.tsx               — staleTime 60s, refetchOnWindowFocus false
-components/dashboard/DashboardOverview.tsx            — no Pusher, reads Zustand for usage
+components/dashboard/DashboardOverview.tsx            — no Pusher, reads Zustand for usage, overview polling and active-org guard
 components/dashboard/RecentConversationsPanel.tsx     — self-fetching, staleTime 0
 components/dashboard/charts/BarChart.tsx              — accentColor prop + dep
 components/dashboard/charts/AreaChart.tsx             — accentColor prop + dep
@@ -254,6 +279,6 @@ lib/ai/rag.ts                                         — current WIB datetime i
 | Item | Notes |
 |---|---|
 | Neon pooled connection | Already using `-pooler` URL — no action needed |
-| Debug logs removed | `console.log("[getHumanUnreadConversationIds]", ...)` and `console.log("[DashboardOverview] orgId:", ...)` must be removed before next deploy |
+| Pusher debug log | `use-pusher-channel.ts` still logs `document:updated`; remove if it is no longer useful |
 | KUN bold formatting | Greeting uses `**KUN**` and `**${orgName}**` — hardcoded only. KUN's own replies use plain text intentionally |
 | Owner timezone for KUN date | Currently hardcoded to WIB. Post-launch: pass `tz` cookie into `buildSystemPrompt` if multi-timezone support needed |
