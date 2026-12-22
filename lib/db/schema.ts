@@ -148,6 +148,42 @@ export const chatbots = pgTable(
   ],
 );
 
+// ─── STAFF PROFILES ───
+// One row per person per org (admins AND members) — Kundesk-specific settings for a team member
+// Clerk stays the source of truth for identity (name, email, photo) and for ROLE:
+// never read permissions from this table, authorization stays requireOrg()/requireOrgAdmin()
+// Today only availability lives here; avatar style/color and similar choices arrive with the feature that uses them
+export const staffProfiles = pgTable(
+  "staff_profiles",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+
+    // Tenant isolation — deleting the org deletes its team rows too
+    orgId: text("org_id")
+      .notNull()
+      .references(() => orgs.id, { onDelete: "cascade" }),
+
+    // Clerk userId of the team member
+    userId: text("user_id").notNull(),
+
+    // "Siap menerima handoff" — the person's OWN switch, never an online/presence signal
+    // Default true so a freshly created row never blocks handoffs by accident
+    isAvailable: boolean("is_available").notNull().default(true),
+
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    // One row per person per org — also the target of every "upsert my own row"
+    uniqueIndex("staff_profiles_org_user_idx").on(table.orgId, table.userId),
+    // Backs the chat route's "is anyone available?" count
+    index("staff_profiles_org_available_idx").on(
+      table.orgId,
+      table.isAvailable,
+    ),
+  ],
+);
+
 // ─── DOCUMENTS ───
 // Files uploaded by business owners — PDFs, TXTs
 // After upload: parsed → chunked → embedded → stored in chunks table
