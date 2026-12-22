@@ -6,7 +6,10 @@ import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import { useReducedMotion } from "framer-motion";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { LiveTranscript } from "@/components/dashboard";
+import {
+  LiveTranscript,
+  StaffAvailabilitySwitch,
+} from "@/components/dashboard";
 import {
   AdminAvatar,
   CustomerAvatar,
@@ -269,7 +272,7 @@ const LiveConversationWorkspace = ({
         </div>
 
         {/* Status line below the stage — announced politely when it changes */}
-        <div className="relative mt-3 flex justify-center">
+        <div className="relative mt-3 flex flex-wrap items-center justify-center gap-2">
           <span
             role="status"
             className="rounded-full border border-(--color-border) bg-(--color-bg-card)/90 px-3 py-1.5 text-[10.5px] font-semibold text-(--color-text-700) shadow-sm backdrop-blur"
@@ -279,6 +282,8 @@ const LiveConversationWorkspace = ({
             />
             {stateLabel}
           </span>
+          {/* The signed-in person's own switch — wraps under the status pill on narrow screens */}
+          <StaffAvailabilitySwitch />
         </div>
       </div>
 

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
+import { StaffAvailabilitySwitch } from "@/components/dashboard";
 
 import { COLOR_PRESETS } from "@/helpers/chatbot";
 import { saveChatbotConfig, saveQuickReplies } from "@/lib/actions/chatbot";
@@ -197,6 +198,14 @@ const ChatbotConfigPage = ({ config }: { config: ChatbotConfig }) => {
             animate="visible"
             className="space-y-4 max-w-2xl"
           >
+            {/* ── Availability — the signed-in person's own switch, not a KUN setting ── */}
+            <ConfigSection
+              title="Ketersediaan Saya"
+              description="Atur apakah kamu siap menerima handoff dari pelanggan. Hanya berlaku untuk akunmu — setiap anggota tim mengatur sendiri."
+            >
+              <StaffAvailabilitySwitch variant="row" />
+            </ConfigSection>
+
             {/* ── Behavior section — tone removed, KUN has fixed identity ── */}
             <ConfigSection
               title="Bahasa"

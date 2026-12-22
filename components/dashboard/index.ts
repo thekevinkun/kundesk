@@ -27,3 +27,4 @@ export { default as KnowledgeRailRow } from "./KnowledgeRailRow";
 export { default as LiveTranscript } from "./LiveTranscript";
 export { default as WeeklyActivityView } from "./WeeklyActivityView";
 export { default as HourlyActivityView } from "./HourlyActivityView";
+export { default as StaffAvailabilitySwitch } from "./StaffAvailabilitySwitch";
