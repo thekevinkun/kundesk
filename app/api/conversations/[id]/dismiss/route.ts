@@ -12,6 +12,7 @@ import {
   triggerConversationMessage,
 } from "@/lib/pusher";
 import { createNotification } from "@/lib/db/queries/dashboard";
+import { ADMIN_UNAVAILABLE_REPLY } from "@/lib/constants/handoff-messages";
 import type { ApiResponse } from "@/types/api";
 
 interface RouteParams {
@@ -69,9 +70,7 @@ export async function POST(
 
   // Canned message — inserted as assistant so KUN identity is preserved
   // Customer sees this as a KUN bubble, not a staff message
-  const cannedMessage =
-    "Mohon maaf, admin tidak bisa membalas pesanmu sekarang. " +
-    "Tetap bicara sama KUN ya, aku siap membantu! 😊";
+  const cannedMessage = ADMIN_UNAVAILABLE_REPLY;
 
   // Atomic: return to AI + insert canned message in one transaction
   const dismissed = await db.transaction(async (tx) => {
