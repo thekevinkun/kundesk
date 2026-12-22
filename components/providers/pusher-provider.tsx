@@ -102,6 +102,27 @@ export function PusherProvider({ orgId }: PusherProviderProps) {
     });
   }, []);
 
+  // Reconcile dashboard snapshots after a socket gap or a backgrounded tab.
+  // Pusher is a signal transport and does not replay events missed offline.
+  const reconcileDashboard = useCallback(() => {
+    const { queryClient: client, orgId: activeOrgId } = stableRef.current;
+    void client.invalidateQueries({
+      queryKey: ["dashboard", activeOrgId],
+    });
+    void client.invalidateQueries({ queryKey: ["conversations", "recent"] });
+    void client.invalidateQueries({ queryKey: ["conversations", "human-unread"] });
+    void client.invalidateQueries({ queryKey: ["conversations", "pending-count"] });
+    void client.invalidateQueries({ queryKey: ["conversations", "awaiting-reply"] });
+  }, []);
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") reconcileDashboard();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [reconcileDashboard]);
+
   const handleConversationNew = useCallback(
     (payload: { conversationId: number }) => {
       soundRef.current.playNewMessage();
@@ -293,6 +314,7 @@ export function PusherProvider({ orgId }: PusherProviderProps) {
   );
 
   usePusherChannel(orgId, {
+    onConnectionActive: reconcileDashboard,
     onConversationNew: handleConversationNew,
     onTakeover: handleTakeover,
     onMessage: handleMessage,

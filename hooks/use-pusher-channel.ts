@@ -51,6 +51,7 @@ export interface NotificationItem {
 
 // Optional callbacks — passed from pages that need to react to specific events
 export interface PusherChannelCallbacks {
+  onConnectionActive?: () => void;
   onTakeover?: (payload: TakeoverPayload) => void;
   onReturn?: (payload: ReturnPayload) => void;
   onMessage?: (payload: MessagePayload) => void;
@@ -144,6 +145,17 @@ export function usePusherChannel(
           }),
         },
       });
+
+      // Pusher does not replay events published while this browser was offline.
+      // Reconcile from the database whenever the socket becomes active again.
+      pusher.connection.bind(
+        "state_change",
+        (states: { current: string; previous: string }) => {
+          if (states.current === "connected" && states.previous !== "connected") {
+            stableRef.current.callbacks?.onConnectionActive?.();
+          }
+        },
+      );
 
       // pusher.connection.bind(
       //   "state_change",
@@ -273,6 +285,7 @@ export function usePusherChannel(
       });
 
       cleanup = () => {
+        pusher.connection.unbind_all();
         channel.unbind_all();
         pusher.unsubscribe(channelName);
         pusher.disconnect();

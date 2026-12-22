@@ -106,6 +106,8 @@ const DashboardOverview = ({
     initialDataUpdatedAt: 0,
     staleTime: 0,
     refetchOnWindowFocus: false,
+    // Safety net for a missed Pusher event; TanStack pauses this while hidden.
+    refetchInterval: 60_000,
   });
   const used =
     useConversationStore((s) => s.messagesUsed) ??
