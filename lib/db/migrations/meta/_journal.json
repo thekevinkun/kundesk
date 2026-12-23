@@ -71,6 +71,13 @@
       "when": 1797911761031,
       "tag": "0009_shocking_nightshade",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798004483319,
+      "tag": "0010_clever_sally_floyd",
+      "breakpoints": true
     }
   ]
 }

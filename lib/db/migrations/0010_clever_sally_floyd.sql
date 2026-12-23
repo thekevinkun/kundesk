@@ -1,0 +1,1 @@
+ALTER TABLE "staff_profiles" ADD COLUMN "availability_changed_at" timestamp DEFAULT now() NOT NULL;

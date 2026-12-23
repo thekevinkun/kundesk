@@ -170,6 +170,13 @@ export const staffProfiles = pgTable(
     // Default true so a freshly created row never blocks handoffs by accident
     isAvailable: boolean("is_available").notNull().default(true),
 
+    // When the switch was last changed (database clock) — an "off" only counts until the
+    // business day changes, so a switch someone forgot is back on each morning with no cron job.
+    // Separate from updatedAt on purpose: later profile edits (avatar etc.) must not keep an old "off" alive
+    availabilityChangedAt: timestamp("availability_changed_at")
+      .notNull()
+      .defaultNow(),
+
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

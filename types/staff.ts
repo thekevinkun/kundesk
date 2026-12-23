@@ -10,3 +10,12 @@ export interface MembershipIds {
 export type StaffAvailabilityResult =
   | { ok: true; isAvailable: boolean }
   | { ok: false; error: string };
+
+// One staff_profiles row plus the timezone of its org — everything the availability rules need
+export interface StaffAvailabilityRow {
+  isAvailable: boolean;
+  // When the switch was last changed (a UTC instant)
+  availabilityChangedAt: Date;
+  // IANA timezone of the org the row belongs to
+  timeZone: string;
+}
