@@ -160,6 +160,49 @@ describe("deriveDashboardPriorities", () => {
     ).toEqual(["kun-inactive", "quota-warning", "documents-failed"]);
   });
 
+  it("flags a team that is entirely switched off, linking to Konfigurasi", () => {
+    const [item] = deriveDashboardPriorities({
+      ...healthy,
+      staffAvailable: false,
+    }).items;
+
+    expect(item).toMatchObject({
+      id: "staff-unavailable",
+      tone: "warning",
+      title: "Semua anggota tim nonaktif",
+      href: "/dashboard/chatbot",
+    });
+  });
+
+  it("says nothing when someone is available or the answer is unknown", () => {
+    expect(ids({ ...healthy, staffAvailable: true })).toEqual([]);
+    expect(ids(healthy)).toEqual([]);
+    expect(ids({ ...healthy, staffAvailable: undefined })).toEqual([]);
+  });
+
+  it("puts the team item after KUN inactive and before the quota warning and knowledge items", () => {
+    expect(
+      ids({
+        ...healthy,
+        quotaUsed: 85,
+        botActive: false,
+        staffAvailable: false,
+        failedDocumentCount: 1,
+      }),
+    ).toEqual([
+      "kun-inactive",
+      "staff-unavailable",
+      "quota-warning",
+      "documents-failed",
+    ]);
+  });
+
+  it("never shows the team item to a member", () => {
+    expect(ids({ ...healthy, isAdmin: false, staffAvailable: false })).toEqual(
+      [],
+    );
+  });
+
   it("can produce more items than the card shows at once", () => {
     const all = ids({
       ...healthy,

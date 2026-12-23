@@ -82,6 +82,19 @@ export function deriveDashboardPriorities(
       });
     }
 
+    // 4b. Everyone on the team switched off — customers who ask for an admin get "admin tidak tersedia".
+    // Only an explicit false counts; unknown (still loading) never raises a warning
+    if (input.staffAvailable === false) {
+      items.push({
+        id: "staff-unavailable",
+        tone: "warning",
+        title: "Semua anggota tim nonaktif",
+        detail:
+          "Pelanggan yang meminta admin menerima balasan bahwa admin tidak tersedia. Aktifkan ketersediaanmu agar handoff berjalan lagi.",
+        href: "/dashboard/chatbot",
+      });
+    }
+
     if (quotaLevel === "warning") {
       items.push({
         id: "quota-warning",

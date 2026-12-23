@@ -16,6 +16,7 @@ import { useConversationStore } from "@/stores/conversation-store";
 import { staggerContainer, staggerItem } from "@/lib/animations";
 import { getLiveOverviewSnapshotAction } from "@/lib/actions/dashboard";
 import { canViewHourlyActivity } from "@/helpers/hourly-activity";
+import { useOrgStaffAvailability } from "@/hooks/use-staff-availability";
 import { deriveStartChecklist } from "@/helpers/start-checklist";
 import { deriveDashboardPriorities } from "@/helpers/dashboard-priorities";
 import type { ConversationRow as ConversationRowType } from "@/types/api";
@@ -131,6 +132,8 @@ const DashboardOverview = ({
   // the pages enforce permissions anyway; this only keeps the card relevant for the viewer
   const { orgRole } = useAuth();
   const isAdmin = orgRole === "org:admin";
+  // Is anyone on the team switched on? undefined (loading or unreadable) counts as yes
+  const staffAvailable = useOrgStaffAvailability();
   const priorities = deriveDashboardPriorities({
     isAdmin,
     pendingHandoffCount: overview.queue.pendingHandoffCount,
@@ -141,6 +144,7 @@ const DashboardOverview = ({
     subscriptionStatus: overview.organization.subscriptionStatus,
     failedDocumentCount: overview.knowledgeHealth.failedDocumentCount,
     staleEntryCount: overview.knowledgeHealth.staleEntryCount,
+    staffAvailable,
   });
 
   // Setup guidance for admins of a not-yet-ready organization — everything it needs is already loaded

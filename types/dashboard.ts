@@ -141,6 +141,7 @@ export type PriorityId =
   | "payment-past-due"
   | "quota-full"
   | "kun-inactive"
+  | "staff-unavailable"
   | "quota-warning"
   | "documents-failed"
   | "knowledge-stale";
@@ -163,6 +164,8 @@ export interface PriorityInput {
   quotaUsed: number;
   quotaLimit: number;
   subscriptionStatus: SubscriptionStatus;
+  // Can a handoff reach anyone on the team right now? Missing or unknown counts as yes
+  staffAvailable?: boolean | undefined;
   failedDocumentCount: number;
   staleEntryCount: number;
 }
