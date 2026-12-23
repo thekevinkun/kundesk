@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   getMyStaffAvailabilityAction,
+  getOrgStaffAvailabilityAction,
   setMyStaffAvailabilityAction,
 } from "@/lib/actions/staff";
 
@@ -87,4 +88,28 @@ export function useStaffAvailability() {
     setAvailable: (next: boolean) => mutation.mutate(next),
     retry: () => void query.refetch(),
   };
+}
+
+// Can a handoff reach anyone on the team right now?
+// undefined while loading or when the read failed — callers treat unknown as available,
+// so the scene never shows "away" by guess
+export function useOrgStaffAvailability(): boolean | undefined {
+  const { organization } = useOrganization();
+  const orgId = organization?.id ?? null;
+
+  const query = useQuery({
+    queryKey: staffAvailabilityKeys.org(orgId ?? "pending"),
+    queryFn: async (): Promise<boolean> => {
+      const result = await getOrgStaffAvailabilityAction();
+      if (!result.ok) throw new Error(result.error);
+      return result.isAvailable;
+    },
+    enabled: orgId !== null,
+    // Other people flip their own switch at any time — poll as a safety net (paused while the tab is hidden)
+    staleTime: 0,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: false,
+  });
+
+  return query.data;
 }

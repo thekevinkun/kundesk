@@ -124,6 +124,8 @@ export function deriveSceneState(input: SceneInput): SceneState {
     viewerName,
   } = input;
   const mode = getMode(preview?.handoffStatus);
+  // Unknown (not loaded yet) counts as available, so the scene never shows "away" by guess
+  const staffAvailable = input.staffAvailable ?? true;
   const quotaLevel = getQuotaLevel(quotaUsed, quotaLimit);
   const admin = getAdmin(
     mode,
@@ -142,10 +144,18 @@ export function deriveSceneState(input: SceneInput): SceneState {
     // No conversation in the last 24h means nobody is at the customer spot
     customerPose: !preview ? "absent" : mode === "pending" ? "waiting" : "idle",
     adminPose:
-      mode === "pending" ? "alerted" : mode === "manual" ? "working" : "idle",
+      mode === "pending"
+        ? "alerted"
+        : mode === "manual"
+          ? "working"
+          : staffAvailable
+            ? "idle"
+            : "away",
     channelLabel: preview ? getChannelLabel(preview.deliveryChannel) : null,
     sessionLabel: preview ? `#${preview.sessionId.slice(0, 8)}` : null,
     adminName: admin.name,
     adminOwnership: admin.ownership,
+    // Away only when nothing else is happening at the desk
+    adminAway: mode === "ai" && !staffAvailable,
   };
 }

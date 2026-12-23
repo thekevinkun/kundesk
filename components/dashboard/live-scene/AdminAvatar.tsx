@@ -20,12 +20,15 @@ const HEADSET = "#2D3748";
 const AdminAvatar = ({ pose, look, animated }: AdminAvatarProps) => {
   const alerted = pose === "alerted";
   const working = pose === "working";
+  const away = pose === "away";
   // Screen color tells the state at a glance
   const screenClass = working
     ? "fill-(--color-brand)"
     : alerted
       ? "fill-(--color-warning)"
-      : "fill-[#3A4560]";
+      : away
+        ? "fill-[#222A3B]"
+        : "fill-[#3A4560]";
   const tileClass = alerted
     ? "stroke-(--color-warning)"
     : working
@@ -37,7 +40,7 @@ const AdminAvatar = ({ pose, look, animated }: AdminAvatarProps) => {
   return (
     <svg
       viewBox="0 0 120 170"
-      className="block h-auto w-full overflow-visible"
+      className={`block h-auto w-full overflow-visible ${away ? "opacity-55 grayscale" : ""}`}
       aria-hidden="true"
       focusable="false"
     >
@@ -122,6 +125,18 @@ const AdminAvatar = ({ pose, look, animated }: AdminAvatarProps) => {
             animate={typing}
           />
         </>
+      )}
+      {/* Away: nobody on the team is switched on — a sleepy "z z" instead of a badge */}
+      {away && (
+        <text
+          x={86}
+          y={52}
+          className="fill-(--color-text-500)"
+          fontSize={13}
+          fontWeight={800}
+        >
+          z z
+        </text>
       )}
       {/* Amber "!" badge while a handoff waits for this admin */}
       {alerted && (

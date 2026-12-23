@@ -11,7 +11,8 @@ export type QuotaLevel = "ok" | "warning" | "full";
 // Poses are plain strings — each avatar maps them to its own drawing later
 export type KunPose = "off" | "active" | "tired";
 export type CustomerPose = "absent" | "idle" | "waiting";
-export type AdminPose = "idle" | "alerted" | "working";
+// "away" = nobody on the team is switched on and nobody is handling the live conversation
+export type AdminPose = "idle" | "alerted" | "working" | "away";
 
 // Whose desk the admin avatar shows:
 // viewer = the logged-in user took over, other = another staff member,
@@ -31,6 +32,8 @@ export interface SceneInput {
   viewerName: string | null;
   // First name of another staff member who took over — resolved on the server
   takenOverByName?: string | null | undefined;
+  // Can a handoff reach anyone on the team right now? Missing (still loading) counts as yes
+  staffAvailable?: boolean | undefined;
 }
 
 // What the scene draws — derived, never stored
@@ -45,6 +48,8 @@ export interface SceneState {
   sessionLabel: string | null;
   adminName: string;
   adminOwnership: AdminOwnership;
+  // True while nobody on the team is switched on and nobody is handling the conversation
+  adminAway: boolean;
 }
 
 // ── Avatar and scene component types ──

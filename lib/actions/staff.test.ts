@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   ensureStaffProfile: vi.fn(),
   getStaffAvailability: vi.fn(),
   setStaffAvailability: vi.fn(),
+  isAnyStaffAvailable: vi.fn(),
   captureException: vi.fn(),
 }));
 
@@ -17,12 +18,14 @@ vi.mock("@/lib/db/queries/staff", () => ({
   ensureStaffProfile: m.ensureStaffProfile,
   getStaffAvailability: m.getStaffAvailability,
   setStaffAvailability: m.setStaffAvailability,
+  isAnyStaffAvailable: m.isAnyStaffAvailable,
 }));
 vi.mock("@sentry/nextjs", () => ({ captureException: m.captureException }));
 
 import {
   getMyStaffAvailabilityAction,
   setMyStaffAvailabilityAction,
+  getOrgStaffAvailabilityAction,
 } from "./staff";
 
 describe("staff availability actions", () => {
@@ -35,6 +38,7 @@ describe("staff availability actions", () => {
     m.ensureStaffProfile.mockResolvedValue(undefined);
     m.getStaffAvailability.mockResolvedValue(true);
     m.setStaffAvailability.mockResolvedValue(undefined);
+    m.isAnyStaffAvailable.mockResolvedValue(true);
   });
 
   describe("getMyStaffAvailabilityAction", () => {
@@ -157,5 +161,57 @@ describe("staff availability actions", () => {
       expect(result.ok).toBe(false);
       expect(m.setStaffAvailability).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("getOrgStaffAvailabilityAction", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    m.requireOrg.mockResolvedValue({ orgId: "org_a", userId: "user_1" });
+    m.isAnyStaffAvailable.mockResolvedValue(true);
+  });
+
+  it.each([true, false])(
+    "returns the org-wide answer %s, asked for the signed-in org only",
+    async (value) => {
+      m.isAnyStaffAvailable.mockResolvedValue(value);
+
+      const result = await getOrgStaffAvailabilityAction();
+
+      expect(result).toEqual({ ok: true, isAvailable: value });
+      expect(m.isAnyStaffAvailable).toHaveBeenCalledWith("org_a");
+    },
+  );
+
+  it("creates and changes nothing", async () => {
+    await getOrgStaffAvailabilityAction();
+
+    expect(m.ensureStaffProfile).not.toHaveBeenCalled();
+    expect(m.setStaffAvailability).not.toHaveBeenCalled();
+  });
+
+  it("answers a plain error and reports to Sentry when the database fails", async () => {
+    const boom = new Error("neon timeout");
+    m.isAnyStaffAvailable.mockRejectedValueOnce(boom);
+
+    const result = await getOrgStaffAvailabilityAction();
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Gagal memuat status ketersediaan tim",
+    });
+    expect(m.captureException).toHaveBeenCalledWith(boom, {
+      tags: { area: "staff-availability" },
+    });
+  });
+
+  it("asks nothing when there is no signed-in organization", async () => {
+    m.requireOrg.mockRejectedValueOnce(new Error("Unauthenticated"));
+
+    const result = await getOrgStaffAvailabilityAction();
+
+    expect(result.ok).toBe(false);
+    expect(m.isAnyStaffAvailable).not.toHaveBeenCalled();
   });
 });

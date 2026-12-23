@@ -21,6 +21,7 @@ import { deriveSceneState } from "@/helpers/live-scene";
 import { SCENE_ANCHORS } from "@/helpers/live-scene-moments";
 import { liveConversationKey } from "@/helpers/live-pin";
 import { useLiveSceneQueue } from "@/hooks/use-live-scene-queue";
+import { useOrgStaffAvailability } from "@/hooks/use-staff-availability";
 import {
   getConversationPageAction,
   getLiveConversationPreviewAction,
@@ -82,6 +83,8 @@ const LiveConversationWorkspace = ({
   }, [pinnedId, isPlaceholderData, preview, unpinConversation]);
   // The logged-in user — gives the admin desk a real name
   const { user } = useUser();
+  // Is anyone on the team switched on? undefined (loading or unreadable) counts as yes
+  const staffAvailable = useOrgStaffAvailability();
   // One derived scene state — poses and labels come from tested rules, not inline ternaries
   const scene = deriveSceneState({
     preview: preview ?? null,
@@ -91,6 +94,7 @@ const LiveConversationWorkspace = ({
     viewerUserId: user?.id ?? null,
     viewerName: user?.firstName ?? user?.fullName ?? null,
     takenOverByName: preview?.takenOverByName ?? null,
+    staffAvailable,
   });
   const isManual = scene.mode === "manual";
   const isPending = scene.mode === "pending";
@@ -253,7 +257,9 @@ const LiveConversationWorkspace = ({
                 ? "Menunggu respons"
                 : isManual
                   ? "Menangani sesi"
-                  : "Saat takeover"}
+                  : scene.adminAway
+                    ? "Tim tidak tersedia"
+                    : "Saat takeover"}
             </span>
           </div>
 

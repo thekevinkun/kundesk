@@ -175,3 +175,58 @@ describe("deriveSceneState", () => {
     expect(taken.adminName).toBe("Admin (Anda)");
   });
 });
+
+describe("deriveSceneState — team availability", () => {
+  it("shows the desk as away when nobody is switched on and nothing is being handled", () => {
+    const scene = deriveSceneState(makeInput({ staffAvailable: false }));
+
+    expect(scene.adminPose).toBe("away");
+    expect(scene.adminAway).toBe(true);
+  });
+
+  it("keeps the normal idle desk when someone is available", () => {
+    const scene = deriveSceneState(makeInput({ staffAvailable: true }));
+
+    expect(scene.adminPose).toBe("idle");
+    expect(scene.adminAway).toBe(false);
+  });
+
+  it("counts an unknown answer (not loaded yet) as available", () => {
+    const scene = deriveSceneState(makeInput());
+
+    expect(scene.adminPose).toBe("idle");
+    expect(scene.adminAway).toBe(false);
+  });
+
+  it("a waiting customer still alerts the desk even if nobody is switched on", () => {
+    const scene = deriveSceneState(
+      makeInput({
+        preview: previewWith("pending_handoff"),
+        staffAvailable: false,
+      }),
+    );
+
+    expect(scene.adminPose).toBe("alerted");
+    expect(scene.adminAway).toBe(false);
+  });
+
+  it("a person handling the conversation keeps the working desk", () => {
+    const scene = deriveSceneState(
+      makeInput({
+        preview: previewWith("human", "user_me"),
+        staffAvailable: false,
+      }),
+    );
+
+    expect(scene.adminPose).toBe("working");
+    expect(scene.adminAway).toBe(false);
+  });
+
+  it("is away with no live conversation at all", () => {
+    const scene = deriveSceneState(
+      makeInput({ preview: null, staffAvailable: false }),
+    );
+
+    expect(scene.adminPose).toBe("away");
+  });
+});
