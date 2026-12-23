@@ -10,6 +10,22 @@ import type {
   SceneState,
 } from "@/types/live-scene";
 
+// A manual chat with no message for longer than this is no longer "being worked on"
+export const ACTIVE_CONVERSATION_MINUTES = 30;
+
+// Has the live conversation gone quiet? Unknown or unreadable times never count as quiet,
+// so the scene keeps the state the conversation itself reports
+export function isConversationQuiet(
+  lastMessageAt: string | null | undefined,
+  now: Date,
+): boolean {
+  if (!lastMessageAt) return false;
+  const last = new Date(lastMessageAt).getTime();
+  if (Number.isNaN(last)) return false;
+  // Exactly 30 minutes is still active
+  return now.getTime() - last > ACTIVE_CONVERSATION_MINUTES * 60_000;
+}
+
 // Same 80% threshold as the server's quota_warning notification
 const QUOTA_WARNING_PERCENT = 80;
 
@@ -84,9 +100,21 @@ function getMode(
 }
 
 // Same wording the workspace already showed — pending wins, then manual, then KUN's state
-function getStatusLabel(mode: SceneMode, botActive: boolean): string {
-  if (mode === "pending") return "Menunggu admin mengambil alih";
-  if (mode === "manual") return "Admin menangani percakapan";
+function getStatusLabel(
+  mode: SceneMode,
+  botActive: boolean,
+  flags: { manualQuiet: boolean; teamUnavailable: boolean },
+): string {
+  if (mode === "pending") {
+    return flags.teamUnavailable
+      ? "Menunggu admin — tim sedang tidak tersedia"
+      : "Menunggu admin mengambil alih";
+  }
+  if (mode === "manual") {
+    return flags.manualQuiet
+      ? "Percakapan manual sedang sepi"
+      : "Admin menangani percakapan";
+  }
   return botActive ? "KUN menangani percakapan" : "KUN sedang nonaktif";
 }
 
@@ -126,6 +154,10 @@ export function deriveSceneState(input: SceneInput): SceneState {
   const mode = getMode(preview?.handoffStatus);
   // Unknown (not loaded yet) counts as available, so the scene never shows "away" by guess
   const staffAvailable = input.staffAvailable ?? true;
+  // A manual chat only counts as being worked on while somebody is actually writing in it
+  const manualQuiet =
+    mode === "manual" &&
+    isConversationQuiet(input.lastMessageAt, input.now ?? new Date());
   const quotaLevel = getQuotaLevel(quotaUsed, quotaLimit);
   const admin = getAdmin(
     mode,
@@ -137,7 +169,10 @@ export function deriveSceneState(input: SceneInput): SceneState {
 
   return {
     mode,
-    statusLabel: getStatusLabel(mode, botActive),
+    statusLabel: getStatusLabel(mode, botActive, {
+      manualQuiet,
+      teamUnavailable: !staffAvailable,
+    }),
     quotaLevel,
     // An inactive KUN is off regardless of quota; a full quota makes an active KUN tired
     kunPose: !botActive ? "off" : quotaLevel === "full" ? "tired" : "active",
@@ -146,7 +181,7 @@ export function deriveSceneState(input: SceneInput): SceneState {
     adminPose:
       mode === "pending"
         ? "alerted"
-        : mode === "manual"
+        : mode === "manual" && !manualQuiet
           ? "working"
           : staffAvailable
             ? "idle"
@@ -156,6 +191,8 @@ export function deriveSceneState(input: SceneInput): SceneState {
     adminName: admin.name,
     adminOwnership: admin.ownership,
     // Away only when nothing else is happening at the desk
-    adminAway: mode === "ai" && !staffAvailable,
+    adminAway: (mode === "ai" || manualQuiet) && !staffAvailable,
+    manualQuiet,
+    teamUnavailable: !staffAvailable,
   };
 }

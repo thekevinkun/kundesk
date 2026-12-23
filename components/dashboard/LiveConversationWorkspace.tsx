@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
@@ -85,6 +85,12 @@ const LiveConversationWorkspace = ({
   const { user } = useUser();
   // Is anyone on the team switched on? undefined (loading or unreadable) counts as yes
   const staffAvailable = useOrgStaffAvailability();
+  // A once-a-minute clock, so a manual chat that goes quiet turns idle without waiting for an event
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
   // One derived scene state — poses and labels come from tested rules, not inline ternaries
   const scene = deriveSceneState({
     preview: preview ?? null,
@@ -95,6 +101,9 @@ const LiveConversationWorkspace = ({
     viewerName: user?.firstName ?? user?.fullName ?? null,
     takenOverByName: preview?.takenOverByName ?? null,
     staffAvailable,
+    lastMessageAt:
+      preview?.messages[preview.messages.length - 1]?.createdAt ?? null,
+    now,
   });
   const isManual = scene.mode === "manual";
   const isPending = scene.mode === "pending";
@@ -254,9 +263,13 @@ const LiveConversationWorkspace = ({
             </span>
             <span className="text-[9.5px] text-(--color-text-500)">
               {isPending
-                ? "Menunggu respons"
+                ? scene.teamUnavailable
+                  ? "Tim tidak tersedia"
+                  : "Menunggu respons"
                 : isManual
-                  ? "Menangani sesi"
+                  ? scene.manualQuiet
+                    ? "Percakapan sepi"
+                    : "Menangani sesi"
                   : scene.adminAway
                     ? "Tim tidak tersedia"
                     : "Saat takeover"}

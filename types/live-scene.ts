@@ -34,6 +34,10 @@ export interface SceneInput {
   takenOverByName?: string | null | undefined;
   // Can a handoff reach anyone on the team right now? Missing (still loading) counts as yes
   staffAvailable?: boolean | undefined;
+  // Time of the live conversation's newest message (ISO) — a manual chat quiet for 30+ minutes is no longer "being worked on"
+  lastMessageAt?: string | null | undefined;
+  // Injectable clock so tests can pin the time; defaults to the real time
+  now?: Date | undefined;
 }
 
 // What the scene draws — derived, never stored
@@ -50,6 +54,10 @@ export interface SceneState {
   adminOwnership: AdminOwnership;
   // True while nobody on the team is switched on and nobody is handling the conversation
   adminAway: boolean;
+  // A manual chat that nobody has written in for a while — still manual, but not being worked on
+  manualQuiet: boolean;
+  // Nobody on the team is switched on (an unknown answer counts as available)
+  teamUnavailable: boolean;
 }
 
 // ── Avatar and scene component types ──

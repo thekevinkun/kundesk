@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { deriveSceneState, getChannelLabel, getQuotaLevel } from "./live-scene";
+import {
+  ACTIVE_CONVERSATION_MINUTES,
+  deriveSceneState,
+  getChannelLabel,
+  getQuotaLevel,
+  isConversationQuiet,
+} from "./live-scene";
 import type { SceneInput } from "@/types/live-scene";
 
 // Valid baseline input — each test overrides only what it cares about
@@ -228,5 +234,134 @@ describe("deriveSceneState — team availability", () => {
     );
 
     expect(scene.adminPose).toBe("away");
+  });
+});
+
+describe("isConversationQuiet", () => {
+  const NOW = new Date("2026-12-23T10:00:00.000Z");
+  const minutesAgo = (minutes: number) =>
+    new Date(NOW.getTime() - minutes * 60_000).toISOString();
+
+  it("is active up to and including the limit", () => {
+    expect(isConversationQuiet(minutesAgo(5), NOW)).toBe(false);
+    expect(
+      isConversationQuiet(minutesAgo(ACTIVE_CONVERSATION_MINUTES), NOW),
+    ).toBe(false);
+  });
+
+  it("is quiet after more than the limit", () => {
+    expect(
+      isConversationQuiet(minutesAgo(ACTIVE_CONVERSATION_MINUTES + 1), NOW),
+    ).toBe(true);
+    expect(isConversationQuiet(minutesAgo(600), NOW)).toBe(true);
+  });
+
+  // CHARACTERIZATION — an unknown or unreadable time never counts as quiet
+  it("never calls an unknown or invalid time quiet", () => {
+    expect(isConversationQuiet(null, NOW)).toBe(false);
+    expect(isConversationQuiet(undefined, NOW)).toBe(false);
+    expect(isConversationQuiet("not a date", NOW)).toBe(false);
+  });
+});
+
+describe("deriveSceneState — quiet manual chats and a pending chat with the team off", () => {
+  const NOW = new Date("2026-12-23T10:00:00.000Z");
+  const minutesAgo = (minutes: number) =>
+    new Date(NOW.getTime() - minutes * 60_000).toISOString();
+
+  it("an active manual chat keeps the working desk", () => {
+    const scene = deriveSceneState(
+      makeInput({
+        preview: previewWith("human", "user_me"),
+        lastMessageAt: minutesAgo(5),
+        now: NOW,
+      }),
+    );
+
+    expect(scene.adminPose).toBe("working");
+    expect(scene.manualQuiet).toBe(false);
+    expect(scene.statusLabel).toBe("Admin menangani percakapan");
+  });
+
+  it("a quiet manual chat is no longer worked on: idle desk, quiet label, same owner", () => {
+    const scene = deriveSceneState(
+      makeInput({
+        preview: previewWith("human", "user_me"),
+        lastMessageAt: minutesAgo(180),
+        now: NOW,
+      }),
+    );
+
+    expect(scene.mode).toBe("manual");
+    expect(scene.adminPose).toBe("idle");
+    expect(scene.manualQuiet).toBe(true);
+    expect(scene.statusLabel).toBe("Percakapan manual sedang sepi");
+    expect(scene.adminOwnership).toBe("viewer");
+  });
+
+  it("a quiet manual chat with the team off shows the away desk", () => {
+    const scene = deriveSceneState(
+      makeInput({
+        preview: previewWith("human", "user_me"),
+        lastMessageAt: minutesAgo(180),
+        now: NOW,
+        staffAvailable: false,
+      }),
+    );
+
+    expect(scene.adminPose).toBe("away");
+    expect(scene.adminAway).toBe(true);
+    expect(scene.teamUnavailable).toBe(true);
+  });
+
+  it("an active manual chat stays working even with the team off", () => {
+    const scene = deriveSceneState(
+      makeInput({
+        preview: previewWith("human", "user_me"),
+        lastMessageAt: minutesAgo(5),
+        now: NOW,
+        staffAvailable: false,
+      }),
+    );
+
+    expect(scene.adminPose).toBe("working");
+    expect(scene.adminAway).toBe(false);
+  });
+
+  // CHARACTERIZATION — without a known message time nothing is called quiet
+  it("a manual chat with no known message time keeps the working desk", () => {
+    const scene = deriveSceneState(
+      makeInput({ preview: previewWith("human", "user_me"), now: NOW }),
+    );
+
+    expect(scene.adminPose).toBe("working");
+    expect(scene.manualQuiet).toBe(false);
+  });
+
+  it("a pending chat with the team off keeps the alert and says the team is unavailable", () => {
+    const scene = deriveSceneState(
+      makeInput({
+        preview: previewWith("pending_handoff"),
+        staffAvailable: false,
+      }),
+    );
+
+    expect(scene.adminPose).toBe("alerted");
+    expect(scene.teamUnavailable).toBe(true);
+    expect(scene.statusLabel).toBe(
+      "Menunggu admin — tim sedang tidak tersedia",
+    );
+  });
+
+  it("a pending chat with the team available keeps the original label", () => {
+    const scene = deriveSceneState(
+      makeInput({
+        preview: previewWith("pending_handoff"),
+        staffAvailable: true,
+      }),
+    );
+
+    expect(scene.teamUnavailable).toBe(false);
+    expect(scene.statusLabel).toBe("Menunggu admin mengambil alih");
   });
 });
