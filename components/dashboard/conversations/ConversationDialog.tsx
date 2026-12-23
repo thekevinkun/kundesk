@@ -7,6 +7,7 @@ import ReactMarkdown from "react-markdown";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { markConversationReadAction } from "@/lib/actions/dashboard";
+import { useStaffAvailability } from "@/hooks/use-staff-availability";
 import type { ConversationMessage } from "@/types/api";
 
 // Role label and style config
@@ -76,6 +77,11 @@ const ConversationDialog = ({
 
   const queryClient = useQueryClient();
 
+  // The signed-in person's own switch — only used to remind them after a reply, never to block one
+  const { isAvailable, setAvailable } = useStaffAvailability();
+  // The reminder shows once per open conversation, not after every message
+  const offReminderShown = useRef(false);
+
   // Staff looking at a manual chat counts as reading it: marked when the dialog opens and again
   // when it closes, which covers customer messages that arrived while it was open
   // Pending chats are skipped on purpose — they stay flagged until staff reply, dismiss or return
@@ -134,6 +140,15 @@ const ConversationDialog = ({
         // onStaffReplied is only meaningful on first reply in pending mode
         // calling it on every reply is safe — clearUnreadConversation is idempotent
         onStaffReplied?.();
+
+        // Replying is never blocked, but a switched-off person should know new customers will not reach them
+        if (isAvailable === false && !offReminderShown.current) {
+          offReminderShown.current = true;
+          toast("Kamu sedang nonaktif", {
+            description: "Pelanggan baru tidak akan diteruskan ke kamu.",
+            action: { label: "Aktifkan", onClick: () => setAvailable(true) },
+          });
+        }
       } catch {
         toast.error("Gagal mengirim pesan. Coba lagi.");
       }
