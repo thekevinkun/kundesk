@@ -9,6 +9,7 @@ const pusherMock = vi.hoisted(() => ({
   subscribe: vi.fn(),
   disconnect: vi.fn(),
   unsubscribe: vi.fn(),
+  unbindConnection: vi.fn(),
 }));
 
 vi.mock("pusher-js", () => ({
@@ -17,6 +18,7 @@ vi.mock("pusher-js", () => ({
       bind: (event: string, handler: (value: unknown) => void) => {
         pusherMock.connectionHandlers.set(event, handler);
       },
+      unbind: pusherMock.unbindConnection,
       unbind_all: vi.fn(),
     };
 
@@ -39,6 +41,9 @@ describe("usePusherChannel connection recovery", () => {
     pusherMock.connectionHandlers.clear();
     pusherMock.channelHandlers.clear();
     pusherMock.subscribe.mockClear();
+    pusherMock.disconnect.mockClear();
+    pusherMock.unsubscribe.mockClear();
+    pusherMock.unbindConnection.mockClear();
   });
 
   afterEach(() => {
@@ -90,5 +95,26 @@ describe("usePusherChannel connection recovery", () => {
     pusherMock.channelHandlers.get("pusher:subscription_succeeded")?.({});
 
     expect(onConnectionActive).toHaveBeenCalledTimes(1);
+  });
+
+  it("unbinds its listener and disconnects without sending an unsubscribe frame", async () => {
+    const queryClient = new QueryClient();
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+
+    const { unmount } = renderHook(() => usePusherChannel("org_test"), {
+      wrapper,
+    });
+    await waitFor(() => expect(pusherMock.subscribe).toHaveBeenCalledOnce());
+
+    unmount();
+
+    expect(pusherMock.unbindConnection).toHaveBeenCalledWith(
+      "state_change",
+      expect.any(Function),
+    );
+    expect(pusherMock.unsubscribe).not.toHaveBeenCalled();
+    expect(pusherMock.disconnect).toHaveBeenCalledOnce();
   });
 });

@@ -148,14 +148,15 @@ export function usePusherChannel(
 
       // Pusher does not replay events published while this browser was offline.
       // Reconcile from the database whenever the socket becomes active again.
-      pusher.connection.bind(
-        "state_change",
-        (states: { current: string; previous: string }) => {
-          if (states.current === "connected" && states.previous !== "connected") {
-            stableRef.current.callbacks?.onConnectionActive?.();
-          }
-        },
-      );
+      const handleConnectionStateChange = (states: {
+        current: string;
+        previous: string;
+      }) => {
+        if (states.current === "connected" && states.previous !== "connected") {
+          stableRef.current.callbacks?.onConnectionActive?.();
+        }
+      };
+      pusher.connection.bind("state_change", handleConnectionStateChange);
 
       // pusher.connection.bind(
       //   "state_change",
@@ -292,9 +293,8 @@ export function usePusherChannel(
       });
 
       cleanup = () => {
-        pusher.connection.unbind_all();
+        pusher.connection.unbind("state_change", handleConnectionStateChange);
         channel.unbind_all();
-        pusher.unsubscribe(channelName);
         pusher.disconnect();
       };
     });

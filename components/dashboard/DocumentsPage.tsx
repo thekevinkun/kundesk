@@ -125,7 +125,6 @@ const DocumentsPage = ({ isAdmin }: DocumentsPageProps) => {
 
     return () => {
       channel?.unbind_all();
-      channel?.unsubscribe();
       pusher?.disconnect();
     };
   }, [queryClient]);

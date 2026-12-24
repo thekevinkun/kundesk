@@ -188,7 +188,6 @@ const ChatPage = ({ config, orgSlug, orgName, orgId }: ChatPageProps) => {
 
       cleanup = () => {
         channel.unbind_all();
-        pusher.unsubscribe(channelName);
         pusher.disconnect();
       };
     });
