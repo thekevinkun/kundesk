@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { markConversationReadAction } from "@/lib/actions/dashboard";
 import { useStaffAvailability } from "@/hooks/use-staff-availability";
+import { mergeConversationHistory } from "@/helpers/conversation-messages";
 import type { ConversationMessage } from "@/types/api";
 
 // Role label and style config
@@ -69,6 +70,7 @@ const ConversationDialog = ({
   // Initialize with current newMessage id — prevents double-append when dialog remounts
   // after pending_handoff → human transition (ConversationRow re-renders with new handoffStatus)
   const lastProcessedMessageId = useRef<number | null>(newMessage?.id ?? null);
+  const historyRequestVersion = useRef(0);
 
   // Read-only when expired — no replies, no actions, just history
   const canReply =
@@ -182,6 +184,8 @@ const ConversationDialog = ({
 
   // Fetch full message history on mount and after a Pusher recovery refresh
   useEffect(() => {
+    const requestVersion = ++historyRequestVersion.current;
+    let cancelled = false;
     const load = async () => {
       setIsLoading(true);
       try {
@@ -192,14 +196,27 @@ const ConversationDialog = ({
           ok: boolean;
           data: ConversationMessage[];
         };
-        if (json.ok) setMsgs(json.data);
+        if (
+          json.ok &&
+          !cancelled &&
+          requestVersion === historyRequestVersion.current
+        ) {
+          setMsgs((current) => mergeConversationHistory(json.data, current));
+        }
       } catch {
-        toast.error("Gagal memuat riwayat percakapan");
+        if (!cancelled && requestVersion === historyRequestVersion.current) {
+          toast.error("Gagal memuat riwayat percakapan");
+        }
       } finally {
-        setIsLoading(false);
+        if (!cancelled && requestVersion === historyRequestVersion.current) {
+          setIsLoading(false);
+        }
       }
     };
     void load();
+    return () => {
+      cancelled = true;
+    };
   }, [conversationId, messageRefreshVersion]);
 
   // Append new message from Pusher — arrives via parent prop
