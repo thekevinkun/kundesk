@@ -145,7 +145,8 @@ const ConversationDialog = ({
         if (isAvailable === false && !offReminderShown.current) {
           offReminderShown.current = true;
           toast("Kamu sedang nonaktif", {
-            description: "Pelanggan baru tidak akan diteruskan ke kamu.",
+            description:
+              "Percakapan yang sedang berjalan tetap terkirim. Hanya pelanggan baru yang tidak diteruskan ke kamu.",
             action: { label: "Aktifkan", onClick: () => setAvailable(true) },
           });
         }
