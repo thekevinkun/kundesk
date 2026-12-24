@@ -120,13 +120,6 @@ const DashboardOverview = ({
     useConversationStore((s) => s.messagesLimit) ??
     overview.organization.messagesLimit;
   const bot = overview.bot;
-  const initials = orgName
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join("")
-    .toUpperCase();
 
   // Admin-only items (billing, KUN settings, knowledge health) stay hidden from members —
   // the pages enforce permissions anyway; this only keeps the card relevant for the viewer
@@ -162,18 +155,16 @@ const DashboardOverview = ({
       <header className="card-base p-5 sm:p-6">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
           <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[13px] bg-(--color-brand) text-[13px] font-extrabold text-white">
-                {orgImageUrl ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex size-15 shrink-0 items-center justify-center overflow-hidden">
+                {orgImageUrl && (
                   <Image
                     src={orgImageUrl}
                     alt=""
-                    width={44}
-                    height={44}
-                    className="size-full object-cover"
+                    width={64}
+                    height={64}
+                    className="size-full object-contain"
                   />
-                ) : (
-                  initials
                 )}
               </div>
               <h1 className="text-[24px] font-extrabold tracking-[-0.04em] text-(--color-text-900)">
