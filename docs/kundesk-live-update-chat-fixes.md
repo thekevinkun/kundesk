@@ -2,7 +2,7 @@
 
 > **Document Type:** Supplementary — read alongside `kundesk-phase-handoff.md`, not instead of it.
 > **Covers:** Historical live chat/dashboard fixes and the December 2026 dashboard recovery follow-up.
-> **Last Updated:** December 22, 2026
+> **Last Updated:** December 24, 2026
 
 ---
 
@@ -84,6 +84,20 @@ if (document.visibilityState === "visible") reconcileDashboard();
 ```
 
 Pusher remains a signal, not the source of truth. Reconciliation refetches committed server data, and the periodic overview refresh covers a missed signal if the browser does not report a useful reconnect transition.
+
+#### H. WebSocket error during Pusher client cleanup (December 2026)
+
+**Symptom:** The browser console could report `WebSocket is already in CLOSING or CLOSED state` during client cleanup.
+
+**Cause:** The app explicitly sent an unsubscribe request and immediately disconnected the same Pusher client. In `pusher-js`, sending is deferred; the socket could close before that unsubscribe frame was sent. The unsubscribe was redundant because disconnect already closes the client connection and clears its channel state.
+
+**Fix:** Browser cleanup now unbinds app-owned handlers and disconnects directly. The shared hook unbinds only its own `state_change` handler; it must not call `connection.unbind_all()`, because that removes Pusher's internal connection handlers too. This cleanup race affected only the unsubscribe control frame, not customer chat message delivery.
+
+```ts
+// Correct cleanup pattern
+channel.unbind_all();
+pusher.disconnect();
+```
 
 ---
 
@@ -247,8 +261,10 @@ WIB (`Asia/Jakarta`) used as default — covers most Indonesian SMEs. If owner t
 ```
 hooks/use-pusher-channel.ts                           — stableRef pattern, [orgId] dep only, subscription recovery callback
 components/providers/pusher-provider.tsx              — all invalidation, module-level chart timer, reconnect/visibility reconciliation
-hooks/use-pusher-channel.test.tsx                     — connection and subscription recovery tests
+hooks/use-pusher-channel.test.tsx                     — connection/subscription recovery and cleanup tests
 components/providers/pusher-provider.test.tsx          — visibility/reconnect query invalidation tests
+components/chat/ChatPage.tsx                           — disconnect without redundant unsubscribe
+components/dashboard/DocumentsPage.tsx                 — disconnect without redundant unsubscribe
 components/providers/accent-color-provider.tsx        — new, synchronous color apply + cleanup
 components/providers/query-provider.tsx               — staleTime 60s, refetchOnWindowFocus false
 components/dashboard/DashboardOverview.tsx            — no Pusher, reads Zustand for usage, overview polling and active-org guard
