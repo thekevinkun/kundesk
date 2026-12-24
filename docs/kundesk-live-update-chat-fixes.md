@@ -71,6 +71,8 @@ Removed the prop-drilling pattern (`newConversation`, `latestMessage`, `latestSt
 
 The live overview query also refetches every 60 seconds as a safety net while visible. It is enabled only when Clerk's active organization matches the organization id used in the query key; this prevents an org-switch response from being cached under the previous organization's key.
 
+The Conversations page has separate local state for the expanded `ConversationDialog`, so invalidating dashboard queries alone cannot refill its message list. On channel recovery or tab return, the page now asks the open dialog to reload its history from the existing org-authorized `/api/conversations/[id]/messages` endpoint. Pusher events remain the immediate path; the history reload recovers messages missed during a connection gap.
+
 ```ts
 // use-pusher-channel.ts — reconcile after private channel auth/subscription succeeds
 channel.bind("pusher:subscription_succeeded", () => {
@@ -250,6 +252,8 @@ components/providers/pusher-provider.test.tsx          — visibility/reconnect 
 components/providers/accent-color-provider.tsx        — new, synchronous color apply + cleanup
 components/providers/query-provider.tsx               — staleTime 60s, refetchOnWindowFocus false
 components/dashboard/DashboardOverview.tsx            — no Pusher, reads Zustand for usage, overview polling and active-org guard
+components/dashboard/ConversationsPage.tsx            — refresh expanded conversation history after recovery or tab return
+components/dashboard/conversations/ConversationDialog.tsx — reload message history on recovery signal
 components/dashboard/RecentConversationsPanel.tsx     — self-fetching, staleTime 0
 components/dashboard/charts/BarChart.tsx              — accentColor prop + dep
 components/dashboard/charts/AreaChart.tsx             — accentColor prop + dep

@@ -147,6 +147,7 @@ interface ConversationRowProps {
   isExpanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
   newMessage: ConversationMessage | null; // New message from Pusher — passed down from ConversationsPage
+  messageRefreshVersion: number;
   isHighlighted?: boolean;
   hasUnread?: boolean; // Whether this conversation has unread customer messages
   awaitingReply?: boolean; // Staff opened it, but the customer's last message is still unanswered
@@ -159,6 +160,7 @@ const ConversationRow = ({
   isExpanded,
   onExpandedChange,
   newMessage,
+  messageRefreshVersion,
   isHighlighted,
   hasUnread,
   awaitingReply,
@@ -422,6 +424,7 @@ const ConversationRow = ({
                 onReturn={handleReturn}
                 onStaffReplied={handleStaffReplied}
                 newMessage={newMessage}
+                messageRefreshVersion={messageRefreshVersion}
                 isExpired={isExpired}
               />
             )}

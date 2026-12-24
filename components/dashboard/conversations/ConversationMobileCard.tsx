@@ -22,6 +22,7 @@ interface ConversationMobileCardProps {
   isExpanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
   newMessage: ConversationMessage | null;
+  messageRefreshVersion: number;
   isHighlighted?: boolean;
   hasUnread?: boolean;
   awaitingReply?: boolean; // Staff opened it, but the customer's last message is still unanswered
@@ -34,6 +35,7 @@ const ConversationMobileCard = ({
   isExpanded,
   onExpandedChange,
   newMessage,
+  messageRefreshVersion,
   isHighlighted,
   hasUnread,
   awaitingReply,
@@ -283,6 +285,7 @@ const ConversationMobileCard = ({
               onReturn={handleReturn}
               onStaffReplied={handleStaffReplied}
               newMessage={newMessage}
+              messageRefreshVersion={messageRefreshVersion}
               isExpired={isExpired}
             />
           )}

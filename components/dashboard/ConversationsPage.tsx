@@ -59,6 +59,7 @@ const ConversationsPage = ({
     conversationId: number;
     message: ConversationMessage;
   } | null>(null);
+  const [messageRefreshVersion, setMessageRefreshVersion] = useState(0);
   const [expandedConversationId, setExpandedConversationId] = useState<
     number | null
   >(highlightId ?? null);
@@ -74,6 +75,22 @@ const ConversationsPage = ({
 
   // Manual chats staff opened but customers are still waiting on — quiet "Belum dibalas" marker
   const awaitingReplyIds = useAwaitingReplyIds();
+
+  // The open dialog owns its message history separately from the page query state.
+  // Reload that history after channel recovery or when a backgrounded tab returns.
+  const refreshExpandedMessages = useCallback(() => {
+    if (expandedConversationId === null) return;
+    setLatestMessage(null);
+    setMessageRefreshVersion((version) => version + 1);
+  }, [expandedConversationId]);
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") refreshExpandedMessages();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [refreshExpandedMessages]);
 
   useEffect(() => {
     if (highlightId == null) return;
@@ -212,6 +229,7 @@ const ConversationsPage = ({
   // Page-level Pusher listener — separate from the global PusherProvider
   // This one carries callbacks so takeover/return update the table live
   usePusherChannel(orgId ?? "", {
+    onConnectionActive: refreshExpandedMessages,
     onTakeover,
     onReturn,
     onMessage,
@@ -287,6 +305,7 @@ const ConversationsPage = ({
                         ? latestMessage.message
                         : null
                     }
+                    messageRefreshVersion={messageRefreshVersion}
                     isHighlighted={highlightId === convo.id}
                     hasUnread={humanUnreadIds.includes(convo.id)}
                     awaitingReply={awaitingReplyIds.includes(convo.id)}
@@ -420,6 +439,7 @@ const ConversationsPage = ({
                       ? latestMessage.message
                       : null
                   }
+                  messageRefreshVersion={messageRefreshVersion}
                   isHighlighted={highlightId === convo.id}
                   hasUnread={humanUnreadIds.includes(convo.id)}
                   awaitingReply={awaitingReplyIds.includes(convo.id)}

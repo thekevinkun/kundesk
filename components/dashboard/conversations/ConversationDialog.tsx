@@ -44,6 +44,7 @@ interface ConversationDialogProps {
   onStaffReplied?: () => void;
   // Called when new message arrives via Pusher — parent passes it down
   newMessage: ConversationMessage | null;
+  messageRefreshVersion: number;
   isExpired?: boolean;
 }
 
@@ -53,6 +54,7 @@ const ConversationDialog = ({
   onReturn,
   onStaffReplied,
   newMessage,
+  messageRefreshVersion,
   isExpired = false,
 }: ConversationDialogProps) => {
   const [msgs, setMsgs] = useState<ConversationMessage[]>([]);
@@ -178,7 +180,7 @@ const ConversationDialog = ({
     }
   };
 
-  // Fetch full message history on mount
+  // Fetch full message history on mount and after a Pusher recovery refresh
   useEffect(() => {
     const load = async () => {
       setIsLoading(true);
@@ -198,7 +200,7 @@ const ConversationDialog = ({
       }
     };
     void load();
-  }, [conversationId]);
+  }, [conversationId, messageRefreshVersion]);
 
   // Append new message from Pusher — arrives via parent prop
   // lastProcessedMessageId ref prevents double-append on remount (pending→human transition)
