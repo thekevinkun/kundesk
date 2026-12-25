@@ -276,6 +276,15 @@ async function flush(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+// A Pusher send that stays in flight until the test releases it
+function heldSend(): { promise: Promise<void>; release: () => void } {
+  let release: () => void = () => undefined;
+  const promise = new Promise<void>((resolve) => {
+    release = () => resolve();
+  });
+  return { promise, release };
+}
+
 describe("POST /api/chat — handoff request and human mode", () => {
   beforeEach(() => {
     // Reset also clears leftover once-queues from a previous test
@@ -1045,6 +1054,24 @@ describe("POST /api/chat — handoff request and human mode", () => {
       expect(m.isAnyStaffAvailable).toHaveBeenCalledTimes(1);
     });
 
+    it("does not finish the stream while KUN's reply is still being pushed", async () => {
+      const send = heldSend();
+      m.triggerOrgEvent.mockReturnValueOnce(send.promise);
+
+      const res = await POST(chatReq());
+      let finished = false;
+      const body = res.text().then((text) => {
+        finished = true;
+        return text;
+      });
+      await vi.waitFor(() => expect(m.triggerUsageUpdated).toHaveBeenCalled());
+      await flush();
+
+      expect(finished).toBe(false);
+      send.release();
+      expect(await body).toContain('"done":true');
+    });
+
     it("never calls the model or the knowledge base", async () => {
       const res = await POST(chatReq());
       await res.text();
@@ -1089,6 +1116,32 @@ describe("POST /api/chat — handoff request and human mode", () => {
         { token: ADMIN_UNAVAILABLE_REPLY },
         { done: true, conversationId: 42, channelToken: "tok-new" },
       ]);
+    });
+  });
+
+  describe("Pusher sends finish before the response does", () => {
+    it.each([
+      ["human message", EXISTING_HUMAN, false, m.triggerConversationMessage],
+      ["human usage count", EXISTING_HUMAN, false, m.triggerUsageUpdated],
+      ["handoff takeover", EXISTING_AI, true, m.triggerOrgEvent],
+    ])("waits for the %s send", async (_name, existing, isHandoff, trigger) => {
+      m.detectHandoff.mockReturnValue(isHandoff);
+      queueConversation(existing);
+      const send = heldSend();
+      trigger.mockReturnValueOnce(send.promise);
+
+      let answered = false;
+      const request = POST(chatReq()).then((res) => {
+        answered = true;
+        return res;
+      });
+      // The counter is the last write, so only the held send is left
+      await vi.waitFor(() => expect(updatesOf(orgs)).toHaveLength(1));
+      await flush();
+
+      expect(answered).toBe(false);
+      send.release();
+      expect((await request).status).toBe(200);
     });
   });
 

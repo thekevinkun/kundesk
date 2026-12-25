@@ -1036,7 +1036,7 @@ export async function createNotification(
   if (row) {
     // Fire Pusher so open notification panels update live
     const { triggerNotificationNew } = await import("@/lib/pusher");
-    triggerNotificationNew(orgId, {
+    await triggerNotificationNew(orgId, {
       id: row.id,
       type,
       title,

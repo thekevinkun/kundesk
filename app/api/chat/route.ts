@@ -226,15 +226,16 @@ async function fireUsageUpdated(
   const optimisticUsed = currentMessagesUsed + 1;
 
   // Fire Pusher immediately — no DB read, dashboard updates without delay
-  triggerUsageUpdated(orgId, {
-    messagesUsed: optimisticUsed,
-    messagesLimit,
-  }).catch(console.error);
-
-  // Quota threshold checks run in background — non-blocking for the response
-  checkAndNotifyQuotaThresholds(orgId, optimisticUsed, messagesLimit).catch(
-    console.error,
-  );
+  // Both start at once; the caller decides when to await them
+  await Promise.allSettled([
+    triggerUsageUpdated(orgId, {
+      messagesUsed: optimisticUsed,
+      messagesLimit,
+    }).catch(console.error),
+    checkAndNotifyQuotaThresholds(orgId, optimisticUsed, messagesLimit).catch(
+      console.error,
+    ),
+  ]);
 }
 
 // ─── Staff availability — fails OPEN ───
@@ -305,6 +306,9 @@ export async function POST(request: NextRequest) {
   }
 
   const { message, sessionId, orgSlug } = parsed.data;
+
+  // Background sends: awaited before the response ends, or Vercel may freeze them
+  const pending: Promise<unknown>[] = [];
 
   // ── 2. IP rate limit ──
   const ip =
@@ -508,27 +512,30 @@ export async function POST(request: NextRequest) {
       // If we wait for transaction first, dashboard update is delayed 2–5s.
       // Better UX: dashboard badge + sound appear instantly (Pusher), DB write follows.
       // See: Phase 14 Handoff, Section A — Pusher ordering rules table.
-      triggerOrgEvent(org.id, "conversation:takeover", {
-        conversationId,
-        handoffStatus: "pending_handoff",
-      }).catch(console.error);
-
-      triggerConversationMessage(org.id, channelToken, {
-        conversationId,
-        role: "user",
-        content: message,
-        handoffStatus: "pending_handoff",
-      }).catch(console.error);
+      pending.push(
+        triggerOrgEvent(org.id, "conversation:takeover", {
+          conversationId,
+          handoffStatus: "pending_handoff",
+        }).catch(console.error),
+        triggerConversationMessage(org.id, channelToken, {
+          conversationId,
+          role: "user",
+          content: message,
+          handoffStatus: "pending_handoff",
+        }).catch(console.error),
+      );
 
       // Notify dashboard — urgent, staff needs to act
       // Fires after Pusher so the badge appears before the notification panel updates
-      createNotification(
-        org.id,
-        "pending_handoff",
-        "Pelanggan meminta bantuan staff",
-        `${sessionId.slice(0, 8)}|${message.length > 60 ? message.slice(0, 60) + "..." : message}`,
-        conversationId,
-      ).catch(console.error);
+      pending.push(
+        createNotification(
+          org.id,
+          "pending_handoff",
+          "Pelanggan meminta bantuan staff",
+          `${sessionId.slice(0, 8)}|${message.length > 60 ? message.slice(0, 60) + "..." : message}`,
+          conversationId,
+        ).catch(console.error),
+      );
 
       // Save customer message to DB — after Pusher so cold start doesn't block update
       // Staff will see this message when they open the conversation
@@ -556,13 +563,17 @@ export async function POST(request: NextRequest) {
         );
 
       // Fire usage:updated after increment — optimistic count, no extra DB read needed
-      await fireUsageUpdated(org.id, org.messagesUsed, org.messagesLimit);
+      pending.push(
+        fireUsageUpdated(org.id, org.messagesUsed, org.messagesLimit),
+      );
 
       // Track handoff requests — measures how often AI fails to satisfy customers
       trackEvent(org.id, "handoff_requested", {
         delivery_channel: "web_widget",
         is_new_conversation: !existingConversation,
       });
+
+      await Promise.allSettled(pending);
 
       const pendingStream = new ReadableStream({
         start(controller) {
@@ -603,15 +614,19 @@ export async function POST(request: NextRequest) {
 
       // Fire Pusher FIRST — before DB writes so ConversationDialog updates without Neon cold start delay
       // Customer message appears in staff dialog immediately, DB write follows in background
-      triggerConversationMessage(org.id, channelToken, {
-        conversationId,
-        role: "user",
-        content: message,
-        handoffStatus: currentHandoffStatus ?? "human",
-      }).catch(console.error);
+      pending.push(
+        triggerConversationMessage(org.id, channelToken, {
+          conversationId,
+          role: "user",
+          content: message,
+          handoffStatus: currentHandoffStatus ?? "human",
+        }).catch(console.error),
+      );
 
       // Fire usage:updated immediately — optimistic count, no DB read needed
-      await fireUsageUpdated(org.id, org.messagesUsed, org.messagesLimit);
+      pending.push(
+        fireUsageUpdated(org.id, org.messagesUsed, org.messagesLimit),
+      );
 
       // Save message to DB after Pusher — Neon cold start doesn't block dialog update
       await db.insert(messages).values({
@@ -640,6 +655,8 @@ export async function POST(request: NextRequest) {
 
       // Silent stream — no AI message, just done signal with handoff status
       // Customer sees their bubble, nothing else — like WhatsApp human handoff
+      await Promise.allSettled(pending);
+
       const holdingStream = new ReadableStream({
         start(controller) {
           controller.enqueue(
@@ -753,19 +770,23 @@ export async function POST(request: NextRequest) {
     });
 
     // Notify dashboard — bell increments live
-    triggerOrgEvent(org.id, "conversation:new", {
-      conversationId,
-      sessionId,
-    }).catch(console.error);
+    pending.push(
+      triggerOrgEvent(org.id, "conversation:new", {
+        conversationId,
+        sessionId,
+      }).catch(console.error),
+    );
 
     // Notification — only on truly new conversations, shows customer's first message
-    createNotification(
-      org.id,
-      "conversation_new",
-      "Percakapan baru dimulai",
-      `${sessionId.slice(0, 8)}|${message.length > 60 ? message.slice(0, 60) + "..." : message}`,
-      conversationId,
-    ).catch(console.error);
+    pending.push(
+      createNotification(
+        org.id,
+        "conversation_new",
+        "Percakapan baru dimulai",
+        `${sessionId.slice(0, 8)}|${message.length > 60 ? message.slice(0, 60) + "..." : message}`,
+        conversationId,
+      ).catch(console.error),
+    );
   }
 
   // ── 10. Fetch conversation history ──
@@ -914,16 +935,17 @@ export async function POST(request: NextRequest) {
 
       // Fire both AFTER transaction — refetches triggered by these events
       // read committed data, eliminating off-by-one and stale-read races
-      triggerOrgEvent(org.id, "conversation:message", {
-        conversationId,
-        role: "assistant",
-        handoffStatus: "ai",
-      }).catch(console.error);
-
-      triggerUsageUpdated(org.id, {
-        messagesUsed: newMessagesUsed,
-        messagesLimit: freshOrgQuota.messagesLimit,
-      }).catch(console.error);
+      pending.push(
+        triggerOrgEvent(org.id, "conversation:message", {
+          conversationId,
+          role: "assistant",
+          handoffStatus: "ai",
+        }).catch(console.error),
+        triggerUsageUpdated(org.id, {
+          messagesUsed: newMessagesUsed,
+          messagesLimit: freshOrgQuota.messagesLimit,
+        }).catch(console.error),
+      );
 
       trackEvent(org.id, "chat_message_sent", {
         delivery_channel: "web_widget",
@@ -931,7 +953,7 @@ export async function POST(request: NextRequest) {
       });
 
       // Quota threshold checks and usage warning email — run in background, non-blocking
-      checkAndNotifyQuotaThresholds(
+      const quotaCheck = checkAndNotifyQuotaThresholds(
         org.id,
         newMessagesUsed,
         freshOrgQuota.messagesLimit,
@@ -945,7 +967,7 @@ export async function POST(request: NextRequest) {
               );
               return;
             }
-            sendUsageWarningEmail(
+            await sendUsageWarningEmail(
               org.ownerEmail,
               org.name ?? "",
               newMessagesUsed,
@@ -957,9 +979,12 @@ export async function POST(request: NextRequest) {
           }
         })
         .catch(console.error);
+      pending.push(quotaCheck);
     } catch (err) {
       console.error("[chat] Failed to save messages after stream:", err);
     }
+
+    await Promise.allSettled(pending);
   };
 
   // Admin switched off: answer with the canned reply (mock mode too, so it can be tested without OpenAI)
