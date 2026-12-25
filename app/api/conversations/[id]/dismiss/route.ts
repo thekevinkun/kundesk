@@ -2,7 +2,7 @@
 // Returns conversation to AI mode and sends a canned apology message to customer
 // Fires conversation:return on both dashboard and customer widget channels
 
-import { type NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse, after } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { requireOrg } from "@/lib/auth";
@@ -115,12 +115,14 @@ export async function POST(
 
   // Send canned message to customer widget via Pusher
   // role: "assistant" so ChatPage renders it with KUN avatar
-  await triggerConversationMessage(orgId, conversation.channelToken, {
-    conversationId,
-    role: "assistant",
-    content: cannedMessage,
-    handoffStatus: "ai",
-  }).catch(console.error);
+  after(
+    triggerConversationMessage(orgId, conversation.channelToken, {
+      conversationId,
+      role: "assistant",
+      content: cannedMessage,
+      handoffStatus: "ai",
+    }).catch(console.error),
+  );
 
   // Fire conversation:return on both channels — PendingHandoffState disappears,
   // ChatInput unlocks, customer can talk to KUN again

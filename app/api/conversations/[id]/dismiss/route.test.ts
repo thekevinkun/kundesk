@@ -3,7 +3,16 @@ import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "./route";
 
-const m = vi.hoisted(() => ({ message: vi.fn(), returned: vi.fn() }));
+const m = vi.hoisted(() => ({
+  message: vi.fn(),
+  returned: vi.fn(),
+  after: vi.fn(),
+}));
+
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: m.after,
+}));
 
 vi.mock("@/lib/auth", () => ({
   requireOrg: async () => ({ orgId: "org_1" }),
@@ -41,7 +50,7 @@ vi.mock("@/lib/db", () => {
 });
 
 describe("POST /api/conversations/[id]/dismiss", () => {
-  it("finishes sending the canned message before moving on", async () => {
+  it("keeps the canned message alive without holding up the rest", async () => {
     let release: () => void = () => undefined;
     m.message.mockReturnValue(
       new Promise<void>((resolve) => {
@@ -50,15 +59,22 @@ describe("POST /api/conversations/[id]/dismiss", () => {
     );
     m.returned.mockResolvedValue(undefined);
 
-    const request = POST(new NextRequest("http://localhost"), {
+    const response = await POST(new NextRequest("http://localhost"), {
       params: Promise.resolve({ id: "5" }),
     });
-    await vi.waitFor(() => expect(m.message).toHaveBeenCalled());
+
+    expect(response.status).toBe(200);
+    expect(m.returned).toHaveBeenCalled();
+
+    let sent = false;
+    const kept = (m.after.mock.calls[0]?.[0] as Promise<unknown>).then(() => {
+      sent = true;
+    });
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(m.returned).not.toHaveBeenCalled();
+    expect(sent).toBe(false);
     release();
-    expect((await request).status).toBe(200);
-    expect(m.returned).toHaveBeenCalled();
+    await kept;
+    expect(sent).toBe(true);
   });
 });
