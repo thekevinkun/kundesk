@@ -56,6 +56,10 @@ const state = vi.hoisted(() => ({
   conversationRows: [] as Array<Record<string, unknown>>,
 }));
 
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: vi.fn(),
+}));
 vi.mock("@/lib/env", () => ({ env: mockEnv }));
 vi.mock("@/lib/db", () => ({
   db: {

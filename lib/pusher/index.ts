@@ -54,6 +54,7 @@ export async function triggerOrgEvent(
     secret: env.pusherSecret,
     cluster: env.pusherCluster,
     useTLS: true,
+    timeout: 3000, // a silent Pusher must not hold the function open
   });
 
   await pusher.trigger(channel, event, payload);
@@ -87,6 +88,7 @@ export async function triggerPublicConversationEvent(
     secret: env.pusherSecret,
     cluster: env.pusherCluster,
     useTLS: true,
+    timeout: 3000, // a silent Pusher must not hold the function open
   });
 
   await pusher.trigger(channel, event, payload);

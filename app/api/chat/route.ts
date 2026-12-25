@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, after } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { eq, and, desc, sql, inArray } from "drizzle-orm";
 import { z } from "zod/v4";
@@ -307,8 +307,10 @@ export async function POST(request: NextRequest) {
 
   const { message, sessionId, orgSlug } = parsed.data;
 
-  // Background sends: awaited before the response ends, or Vercel may freeze them
-  const pending: Promise<unknown>[] = [];
+  // Keeps the function alive until the sends finish, without delaying the response
+  const keepAlive = (...sends: Promise<unknown>[]) => {
+    after(Promise.allSettled(sends));
+  };
 
   // ── 2. IP rate limit ──
   const ip =
@@ -512,7 +514,7 @@ export async function POST(request: NextRequest) {
       // If we wait for transaction first, dashboard update is delayed 2–5s.
       // Better UX: dashboard badge + sound appear instantly (Pusher), DB write follows.
       // See: Phase 14 Handoff, Section A — Pusher ordering rules table.
-      pending.push(
+      keepAlive(
         triggerOrgEvent(org.id, "conversation:takeover", {
           conversationId,
           handoffStatus: "pending_handoff",
@@ -527,7 +529,7 @@ export async function POST(request: NextRequest) {
 
       // Notify dashboard — urgent, staff needs to act
       // Fires after Pusher so the badge appears before the notification panel updates
-      pending.push(
+      keepAlive(
         createNotification(
           org.id,
           "pending_handoff",
@@ -563,17 +565,13 @@ export async function POST(request: NextRequest) {
         );
 
       // Fire usage:updated after increment — optimistic count, no extra DB read needed
-      pending.push(
-        fireUsageUpdated(org.id, org.messagesUsed, org.messagesLimit),
-      );
+      keepAlive(fireUsageUpdated(org.id, org.messagesUsed, org.messagesLimit));
 
       // Track handoff requests — measures how often AI fails to satisfy customers
       trackEvent(org.id, "handoff_requested", {
         delivery_channel: "web_widget",
         is_new_conversation: !existingConversation,
       });
-
-      await Promise.allSettled(pending);
 
       const pendingStream = new ReadableStream({
         start(controller) {
@@ -614,7 +612,7 @@ export async function POST(request: NextRequest) {
 
       // Fire Pusher FIRST — before DB writes so ConversationDialog updates without Neon cold start delay
       // Customer message appears in staff dialog immediately, DB write follows in background
-      pending.push(
+      keepAlive(
         triggerConversationMessage(org.id, channelToken, {
           conversationId,
           role: "user",
@@ -624,9 +622,7 @@ export async function POST(request: NextRequest) {
       );
 
       // Fire usage:updated immediately — optimistic count, no DB read needed
-      pending.push(
-        fireUsageUpdated(org.id, org.messagesUsed, org.messagesLimit),
-      );
+      keepAlive(fireUsageUpdated(org.id, org.messagesUsed, org.messagesLimit));
 
       // Save message to DB after Pusher — Neon cold start doesn't block dialog update
       await db.insert(messages).values({
@@ -655,7 +651,6 @@ export async function POST(request: NextRequest) {
 
       // Silent stream — no AI message, just done signal with handoff status
       // Customer sees their bubble, nothing else — like WhatsApp human handoff
-      await Promise.allSettled(pending);
 
       const holdingStream = new ReadableStream({
         start(controller) {
@@ -770,7 +765,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Notify dashboard — bell increments live
-    pending.push(
+    keepAlive(
       triggerOrgEvent(org.id, "conversation:new", {
         conversationId,
         sessionId,
@@ -778,7 +773,7 @@ export async function POST(request: NextRequest) {
     );
 
     // Notification — only on truly new conversations, shows customer's first message
-    pending.push(
+    keepAlive(
       createNotification(
         org.id,
         "conversation_new",
@@ -935,7 +930,7 @@ export async function POST(request: NextRequest) {
 
       // Fire both AFTER transaction — refetches triggered by these events
       // read committed data, eliminating off-by-one and stale-read races
-      pending.push(
+      keepAlive(
         triggerOrgEvent(org.id, "conversation:message", {
           conversationId,
           role: "assistant",
@@ -979,12 +974,10 @@ export async function POST(request: NextRequest) {
           }
         })
         .catch(console.error);
-      pending.push(quotaCheck);
+      keepAlive(quotaCheck);
     } catch (err) {
       console.error("[chat] Failed to save messages after stream:", err);
     }
-
-    await Promise.allSettled(pending);
   };
 
   // Admin switched off: answer with the canned reply (mock mode too, so it can be tested without OpenAI)

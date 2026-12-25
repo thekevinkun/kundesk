@@ -45,6 +45,7 @@ const m = vi.hoisted(() => ({
   getBusinessProfileData: vi.fn(),
   isAnyStaffAvailable: vi.fn(),
   captureException: vi.fn(),
+  after: vi.fn(),
   // Spies on what the fake chains receive
   selectWhere: vi.fn(),
   markerValues: vi.fn(),
@@ -61,6 +62,10 @@ const state = vi.hoisted(() => ({
   updateErrors: new Map<unknown, Error>(), // keyed by table
 }));
 
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: m.after,
+}));
 vi.mock("@/lib/env", () => ({ env: mockEnv }));
 vi.mock("@/lib/db", () => ({
   db: {
@@ -276,13 +281,30 @@ async function flush(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-// A Pusher send that stays in flight until the test releases it
-function heldSend(): { promise: Promise<void>; release: () => void } {
+// Holds one send open and checks that after() is still waiting for it
+async function expectKeptAlive(
+  trigger: ReturnType<typeof vi.fn>,
+  act: () => Promise<void>,
+): Promise<void> {
   let release: () => void = () => undefined;
-  const promise = new Promise<void>((resolve) => {
-    release = () => resolve();
-  });
-  return { promise, release };
+  trigger.mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      release = () => resolve();
+    }),
+  );
+  await act(); // the response itself must not wait
+
+  let done = false;
+  const kept = Promise.all(m.after.mock.calls.map(([task]) => task)).then(
+    () => {
+      done = true;
+    },
+  );
+  await flush();
+  expect(done).toBe(false);
+  release();
+  await kept;
+  expect(done).toBe(true);
 }
 
 describe("POST /api/chat — handoff request and human mode", () => {
@@ -1054,22 +1076,11 @@ describe("POST /api/chat — handoff request and human mode", () => {
       expect(m.isAnyStaffAvailable).toHaveBeenCalledTimes(1);
     });
 
-    it("does not finish the stream while KUN's reply is still being pushed", async () => {
-      const send = heldSend();
-      m.triggerOrgEvent.mockReturnValueOnce(send.promise);
-
-      const res = await POST(chatReq());
-      let finished = false;
-      const body = res.text().then((text) => {
-        finished = true;
-        return text;
+    it("keeps KUN's reply event alive without holding the stream", async () => {
+      await expectKeptAlive(m.triggerOrgEvent, async () => {
+        const res = await POST(chatReq());
+        expect(await res.text()).toContain('"done":true');
       });
-      await vi.waitFor(() => expect(m.triggerUsageUpdated).toHaveBeenCalled());
-      await flush();
-
-      expect(finished).toBe(false);
-      send.release();
-      expect(await body).toContain('"done":true');
     });
 
     it("never calls the model or the knowledge base", async () => {
@@ -1119,30 +1130,22 @@ describe("POST /api/chat — handoff request and human mode", () => {
     });
   });
 
-  describe("Pusher sends finish before the response does", () => {
+  describe("Pusher sends outlive the response", () => {
     it.each([
       ["human message", EXISTING_HUMAN, false, m.triggerConversationMessage],
       ["human usage count", EXISTING_HUMAN, false, m.triggerUsageUpdated],
       ["handoff takeover", EXISTING_AI, true, m.triggerOrgEvent],
-    ])("waits for the %s send", async (_name, existing, isHandoff, trigger) => {
-      m.detectHandoff.mockReturnValue(isHandoff);
-      queueConversation(existing);
-      const send = heldSend();
-      trigger.mockReturnValueOnce(send.promise);
+    ])(
+      "keeps the %s send alive",
+      async (_name, existing, isHandoff, trigger) => {
+        m.detectHandoff.mockReturnValue(isHandoff);
+        queueConversation(existing);
 
-      let answered = false;
-      const request = POST(chatReq()).then((res) => {
-        answered = true;
-        return res;
-      });
-      // The counter is the last write, so only the held send is left
-      await vi.waitFor(() => expect(updatesOf(orgs)).toHaveLength(1));
-      await flush();
-
-      expect(answered).toBe(false);
-      send.release();
-      expect((await request).status).toBe(200);
-    });
+        await expectKeptAlive(trigger, async () => {
+          expect((await POST(chatReq())).status).toBe(200);
+        });
+      },
+    );
   });
 
   describe("step 6b — the availability check itself", () => {
