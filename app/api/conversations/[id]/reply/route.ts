@@ -224,7 +224,7 @@ export async function POST(
   // If we're already in "human" state (staff replying a second time), we don't
   // fire takeover — the status is already "Human".
   if (result.wasTransitioned) {
-    triggerOrgEvent(orgId, "conversation:takeover", {
+    await triggerOrgEvent(orgId, "conversation:takeover", {
       // Same payload shape as the explicit takeover route
       takenOverBy: userId,
       conversationId,

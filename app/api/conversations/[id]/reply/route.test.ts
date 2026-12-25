@@ -131,6 +131,30 @@ describe("POST /api/conversations/[id]/reply", () => {
     );
   });
 
+  it("does not answer while the takeover event is still being sent", async () => {
+    mocks.state.rows = [
+      { handoffStatus: "pending_handoff", channelToken: "tok_1" },
+    ];
+    let release: () => void = () => undefined;
+    mocks.triggerOrgEvent.mockReturnValue(
+      new Promise<void>((resolve) => {
+        release = () => resolve();
+      }),
+    );
+
+    let answered = false;
+    const request = call("5", { content: "Halo" }).then((response) => {
+      answered = true;
+      return response;
+    });
+    await vi.waitFor(() => expect(mocks.triggerOrgEvent).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(answered).toBe(false);
+    release();
+    expect((await request).status).toBe(200);
+  });
+
   it("tells the customer widget the status is human", async () => {
     mocks.state.rows = [
       { handoffStatus: "pending_handoff", channelToken: "tok_1" },

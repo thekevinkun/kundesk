@@ -115,7 +115,7 @@ export async function POST(
 
   // Send canned message to customer widget via Pusher
   // role: "assistant" so ChatPage renders it with KUN avatar
-  triggerConversationMessage(orgId, conversation.channelToken, {
+  await triggerConversationMessage(orgId, conversation.channelToken, {
     conversationId,
     role: "assistant",
     content: cannedMessage,
