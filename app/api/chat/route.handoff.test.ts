@@ -532,18 +532,17 @@ describe("POST /api/chat — handoff request and human mode", () => {
       });
     });
 
-    // CHARACTERIZATION — on this path the conversation's status UPDATE is awaited BEFORE any
     // Pusher event; only the message save and the counter come after Pusher. (The earlier
     // conversation lookup has already woken the database by then.)
-    it("runs in the real order: status update → Pusher events → notification → message save → counter → usage event", async () => {
+    it("saves the message before the dashboard events", async () => {
       await POST(chatReq());
 
       expectAscending([
         orderOf(m.updateSet, (call) => call[0] === conversations),
-        orderOf(m.triggerOrgEvent, () => true),
-        orderOf(m.triggerConversationMessage, () => true),
         orderOf(m.createNotification, (call) => call[1] === "pending_handoff"),
         orderOf(m.messageValues, () => true),
+        orderOf(m.triggerOrgEvent, () => true),
+        orderOf(m.triggerConversationMessage, () => true),
         orderOf(m.updateSet, (call) => call[0] === orgs),
         orderOf(m.triggerUsageUpdated, () => true),
       ]);
@@ -743,13 +742,13 @@ describe("POST /api/chat — handoff request and human mode", () => {
     // CHARACTERIZATION — Pusher runs before the message save, so a failed save leaves staff
     // with a notification and a live message that were never stored; the request then fails
     // and the counter is not incremented
-    it("a failing message save fails the request AFTER staff were already told, with no counter and no usage event", async () => {
+    it("a failing message save sends no dashboard events", async () => {
       state.messageError = new Error("neon timeout");
 
       await expect(POST(chatReq())).rejects.toThrow("neon timeout");
 
-      expect(m.triggerOrgEvent).toHaveBeenCalledTimes(1);
-      expect(m.triggerConversationMessage).toHaveBeenCalledTimes(1);
+      expect(m.triggerOrgEvent).not.toHaveBeenCalled();
+      expect(m.triggerConversationMessage).not.toHaveBeenCalled();
       expect(m.createNotification).toHaveBeenCalledTimes(1);
       expect(updatesOf(orgs)).toHaveLength(0);
       expect(m.triggerUsageUpdated).not.toHaveBeenCalled();
@@ -881,14 +880,14 @@ describe("POST /api/chat — handoff request and human mode", () => {
       });
     });
 
-    it("runs in the real order: Pusher message → usage event → message save → counter", async () => {
+    it("saves the message before the Pusher message and the usage event", async () => {
       await POST(chatReq({ message: "halo kak" }));
 
       expectAscending([
-        orderOf(m.triggerConversationMessage, () => true),
-        orderOf(m.triggerUsageUpdated, () => true),
         orderOf(m.messageValues, () => true),
+        orderOf(m.triggerConversationMessage, () => true),
         orderOf(m.updateSet, (call) => call[0] === orgs),
+        orderOf(m.triggerUsageUpdated, () => true),
       ]);
     });
 
@@ -921,15 +920,15 @@ describe("POST /api/chat — handoff request and human mode", () => {
 
       // CHARACTERIZATION — Pusher and the usage event run before the save, so a failed save
       // leaves staff looking at a message that was never stored; the counter is not incremented
-      it("a failing message save fails the request AFTER staff saw the message and the usage event fired", async () => {
+      it("a failing message save sends nothing to staff", async () => {
         state.messageError = new Error("neon timeout");
 
         await expect(POST(chatReq({ message: "halo kak" }))).rejects.toThrow(
           "neon timeout",
         );
 
-        expect(m.triggerConversationMessage).toHaveBeenCalledTimes(1);
-        expect(m.triggerUsageUpdated).toHaveBeenCalledTimes(1);
+        expect(m.triggerConversationMessage).not.toHaveBeenCalled();
+        expect(m.triggerUsageUpdated).not.toHaveBeenCalled();
         expect(updatesOf(orgs)).toHaveLength(0);
       });
 

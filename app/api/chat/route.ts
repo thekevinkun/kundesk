@@ -507,13 +507,26 @@ export async function POST(request: NextRequest) {
         channelToken = inserted[0].channelToken;
       }
 
-      // ⚠️ OPPOSITE ordering from AI mode (see handleStreamComplete)
-      // Fire Pusher FIRST — before any DB writes. Why? Staff is actively waiting.
-      // Handoff requests convert existing conversations (~0 rows → 1 row transition).
-      // Neon cold start risk is real on first activity of the session.
-      // If we wait for transaction first, dashboard update is delayed 2–5s.
-      // Better UX: dashboard badge + sound appear instantly (Pusher), DB write follows.
-      // See: Phase 14 Handoff, Section A — Pusher ordering rules table.
+      // Notify dashboard — urgent, staff needs to act
+      keepAlive(
+        createNotification(
+          org.id,
+          "pending_handoff",
+          "Pelanggan meminta bantuan staff",
+          `${sessionId.slice(0, 8)}|${message.length > 60 ? message.slice(0, 60) + "..." : message}`,
+          conversationId,
+        ).catch(console.error),
+      );
+
+      // Save first: the dashboard refetches as soon as it hears an event
+      // Staff will see this message when they open the conversation
+      await db.insert(messages).values({
+        orgId: org.id,
+        conversationId,
+        role: "user",
+        content: message,
+      });
+
       keepAlive(
         triggerOrgEvent(org.id, "conversation:takeover", {
           conversationId,
@@ -526,27 +539,6 @@ export async function POST(request: NextRequest) {
           handoffStatus: "pending_handoff",
         }).catch(console.error),
       );
-
-      // Notify dashboard — urgent, staff needs to act
-      // Fires after Pusher so the badge appears before the notification panel updates
-      keepAlive(
-        createNotification(
-          org.id,
-          "pending_handoff",
-          "Pelanggan meminta bantuan staff",
-          `${sessionId.slice(0, 8)}|${message.length > 60 ? message.slice(0, 60) + "..." : message}`,
-          conversationId,
-        ).catch(console.error),
-      );
-
-      // Save customer message to DB — after Pusher so cold start doesn't block update
-      // Staff will see this message when they open the conversation
-      await db.insert(messages).values({
-        orgId: org.id,
-        conversationId,
-        role: "user",
-        content: message,
-      });
 
       // Increment quota after message saved — Total Pesan and Kuota Pesan must match
       // Intentional: handoff requests are not quota-blocked even when limit is reached.
@@ -610,8 +602,14 @@ export async function POST(request: NextRequest) {
       const conversationId = existingConversation.id;
       const channelToken = existingConversation.channelToken;
 
-      // Fire Pusher FIRST — before DB writes so ConversationDialog updates without Neon cold start delay
-      // Customer message appears in staff dialog immediately, DB write follows in background
+      // Save first: the dashboard refetches as soon as it hears an event
+      await db.insert(messages).values({
+        orgId: org.id,
+        conversationId,
+        role: "user",
+        content: message,
+      });
+
       keepAlive(
         triggerConversationMessage(org.id, channelToken, {
           conversationId,
@@ -620,17 +618,6 @@ export async function POST(request: NextRequest) {
           handoffStatus: currentHandoffStatus ?? "human",
         }).catch(console.error),
       );
-
-      // Fire usage:updated immediately — optimistic count, no DB read needed
-      keepAlive(fireUsageUpdated(org.id, org.messagesUsed, org.messagesLimit));
-
-      // Save message to DB after Pusher — Neon cold start doesn't block dialog update
-      await db.insert(messages).values({
-        orgId: org.id,
-        conversationId,
-        role: "user",
-        content: message,
-      });
 
       // ⚠️ INTENTIONAL: human-mode messages bypass the quota pre-check (Step 8).
       // A frustrated customer who asks for help shouldn't be blocked by a quota wall.
@@ -649,9 +636,10 @@ export async function POST(request: NextRequest) {
           ),
         );
 
+      keepAlive(fireUsageUpdated(org.id, org.messagesUsed, org.messagesLimit));
+
       // Silent stream — no AI message, just done signal with handoff status
       // Customer sees their bubble, nothing else — like WhatsApp human handoff
-
       const holdingStream = new ReadableStream({
         start(controller) {
           controller.enqueue(
@@ -897,7 +885,6 @@ export async function POST(request: NextRequest) {
       // Firing Pusher AFTER the transaction guarantees that TanStack Query refetches
       // (triggered by Pusher events) read *committed* data, not stale state. This eliminates
       // the off-by-one race where stat cards lag one message behind.
-      // See: Phase 14 Handoff, Section A — Pusher ordering rules differ by path.
       await db.transaction(async (tx) => {
         await tx.insert(messages).values({
           orgId: org.id,
