@@ -1,22 +1,25 @@
 # Kundesk — Phase Handoff Document
 
 > **Document Type:** Living document. Replace entirely after each phase completes. **ONE document only: never create a supplement file again (Kevin's decision, Phase 20 Session 5).** Always read `kundesk-project-bible.md` first.
-> **Last Updated:** December 26, 2026 (Phase 20 Session 11 close). Phase number is provisional; Kevin assigns the real one.
-> **How this version was made:** the Session 10 handoff was copied by script, corrected in place where Session 11 changed a fact (marked "Session 11"), then rules 513–525 were added. Every rule number is kept. The June supplement stays historical, and its Pusher ordering table is superseded by rules 502–505.
+> **Last Updated:** December 26, 2026 (Phase 21 Session 1 close).
+> **How this version was made:** the Phase 20 Session 11 handoff was copied by script, corrected in place where Phase 21 Session 1 changed a fact, then rules 526–541 were added. Every rule number is kept. The June supplement stays historical, and its Pusher ordering table is superseded by rules 502–505.
 
 ---
 
 ## Current State (read this first)
 
+- **NEXT SESSION: Clerk production (rules 537–540). Plan the existing data first; change no keys before that plan is agreed.**
+- **The domain is live (Phase 21 Session 1, rules 526–536).** `kundesk.kunborneo.com` is the real address, `kundesk.vercel.app` redirects to it, emails send from `noreply@kunborneo.com` to real recipients, `kundesk@kunborneo.com` is forwarded to Kevin.
+
 - **Midtrans is LIVE in production with real money.** Three keys exist (rule 370): Server Key (API calls), Client Key (Snap), Signature Secret Key (verifies notifications, `MIDTRANS_SIGNATURE_KEY`, rule 372). Two real payments were made with a 98% promo on Pro (Rp 2.980); after the signature fix the second worked end to end (rules 373, 377).
 - **Promo prices show on the plan cards** (rule 376). `applicable_plans` must be a JSON array string like `["pro"]` (rule 375).
 - **Storage is Cloudflare R2**, not AWS S3 (rule 357). Document preview exists (360–362); deleting a document or purging an org also deletes the stored files (364–365).
-- **Still on the dev Clerk instance** (production Clerk needs an owned domain, rule 233). Resend sender is blocked on the same domain (rule 170), so customer emails are not really deliverable yet. **Kevin confirmed on Dec 17, 2026 that the domain (`kunborneo.com`) has NOT been bought yet.**
+- **Still on the dev Clerk instance.** The domain it needed now exists (`kunborneo.com`, bought Dec 26, 2026). The Resend sender has moved to it (rule 170 resolved).
 - **Live scene (Session 6, rules 384–404):** "Ruang Percakapan Live" is an illustrated, state-driven scene (customer, gold KUN robot, admin on isometric tiles). Packets, rings and pop-ups play only for real Pusher events.
 - **The dashboard overview is now interactive (Session 7, rules 405–448).** Queue capped to 5 rows (3 on phones) with filter counts and faces; manual conversations have a persistent read state (`conversations.staff_read_at`); "Prioritas Sekarang" is an action list; Knowledge KUN rows show live status and open the document preview in place; Kuota Pesan shows level colors and a contextual upgrade; "Kesehatan Operasional" is the share of conversations without a handoff; admins see a "Mulai dengan KUN" checklist until KUN is ready; "Bagikan KUN" (QR, link, embed) replaced "Stasiun Operasional"; the live transcript is a fixed-height, follow-the-newest box; "Ringkasan Aktivitas" has a per-day readout and an admin-only per-hour view; a queue row can be pinned to the live workspace on desktop; the three desktop columns always end on the same line; the landing hero preview shows this new overview.
 - **The Analytics page was redesigned (Session 8, rules 449–475; its card map follows the dashboard card map).** A plan-limited date range in the URL (`?range=7|30|90`: Free 7, Starter 30, Pro 90 days); honest daily charts (quiet days shown, no smoothed curves, gaps instead of fake zeros); locked cards on Free receive no data at all; previous-period change chips on Starter and Pro with fairness rules; topics grouped by the model but counted in code, cached and streamed behind Suspense; a weekday x hour heatmap; a monthly quota forecast for every plan; an honest handoff card (no satisfaction claims) and a new "Pertanyaan Sebelum Minta Admin" card; the plan lists and landing wording describe it accurately; the sidebar upgrade card no longer shows on Pro.
 - **Handoff words and team availability (Session 9, rules 476–499; its map follows the Analytics card map).** The handoff detector now understands staf, staff, CS, pemilik, owner, penjual and similar words, but a target word never triggers on its own, so "Berapa jumlah staff?" and "Siapa ownernya?" stay with KUN (rule 481). When KUN cannot answer it ends with "ketik hubungi admin" (rule 482). Every team member (admin or member) has their OWN "Saya siap menerima handoff" switch in a new table `staff_profiles` (rule 484); it only decides whether a NEW handoff request starts, never blocks a reply or a running chat (rule 490); an "off" lasts until the business day changes, with no cron (rule 486). When nobody is available, "hubungi admin" gets the canned "admin tidak bisa membalas" reply and the conversation stays with KUN (rule 489). The live scene shows an away desk, a quiet manual chat no longer looks busy, and "Prioritas Sekarang" has a new admin item (rules 492–493). **The KUN on/off switch does not exist yet and was held for later (rule 494).**
-- **Invitations (Session 11, rules 513–525).** Kundesk has its own invitation email, **dormant until "Delivered by Clerk" is turned off** (waits for the domain), and a new `/accept-invitation` page that signs the invitee up or in, joins them and opens the invited organization. Merged; Kevin: all tests look good.
+- **Invitations (rules 513–525, 531).** Kundesk's own invitation email is now ACTIVE on the development instance ("Delivered by Clerk" is off), and `/accept-invitation` works on the new domain.
 - **Live updates fixed (Session 10, rules 500–512).** Functions now run in Singapore (`sin1`); chat Pusher sends are kept alive with `after()`; Pusher calls time out after 3s; dashboard events are sent after the message is saved. Kevin: smooth after many chat tries.
 - Phase 20 sessions: Session 1 = rules 318–338; Session 2 = 339–349; Session 3 = dashboard live overview 350–356; Session 4 = R2, preview, delete 357–369; Session 5 = Midtrans production keys, signature key, promo preview 370–383; Session 6 = live scene 384–404; Session 7 = interactive dashboard overview and landing preview 405–448; Session 8 = the Analytics redesign 449–475; **Session 9 = handoff words and the team availability switch 476–499.** **Session 10 = the production live-update delay, rules 500–512.** **Session 11 = the invitation email and the accept page, rules 513–525.**
 - **Last full test run Kevin reported (Session 10): 109 files, 1968 tests passing.** Session 11: all tests passed; the new count was not reported.
@@ -291,7 +294,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 167. The day-3 past-due email awaits the send before recording its idempotency key.
 168. `PastDueEmail` states the real consequence (full access until day 7).
 169. `expireStalePayments()` now runs inside `payment-reconcile` AFTER the reconcile step (rule 261).
-170. **Hard prerequisite for the first real customer: the Resend sender must move to an owned domain** (`DEFAULT_FROM` / `RESEND_TO_EMAIL`). Still pending.
+170. **Hard prerequisite for the first real customer: the Resend sender must move to an owned domain** (`DEFAULT_FROM` / `RESEND_TO_EMAIL`). Still pending. **Resolved in Phase 21 Session 1 (rule 531).**
 
 ## Rules 171–317 (condensed)
 
@@ -354,7 +357,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 226–232. (Anchors folded into 217–225; rule 229's Topbar clock is superseded by 242; rule 230: `EntryDialog.tsx` / `SectionDialog.tsx` were reviewed and are clean.)
 
 **Phase 18 (233–287)**
-233. **Clerk production needs an owned domain** (`*.vercel.app` cannot be used). Switching broke login (`/__clerk/v1/proxy-health` 404, meaning inferred). Rolled back to dev keys (Kevin's word). Migration is ONE future session: DNS, Clerk production domain, Vercel domain, `NEXT_PUBLIC_APP_URL`, Midtrans callbacks and webhook URL, Pusher auth, re-register the Clerk webhook (new signing secret), Resend sender, and the dev-user/org data question.
+233. **Clerk production needs an owned domain** (`*.vercel.app` cannot be used). Switching broke login (`/__clerk/v1/proxy-health` 404, meaning inferred). Rolled back to dev keys (Kevin's word). Migration is ONE future session: DNS, Clerk production domain, Vercel domain, `NEXT_PUBLIC_APP_URL`, Midtrans callbacks and webhook URL, Pusher auth, re-register the Clerk webhook (new signing secret), Resend sender, and the dev-user/org data question. **Phase 21:** the domain, Vercel domain, `NEXT_PUBLIC_APP_URL`, webhook URLs and Resend sender are done; the Clerk part remains (rules 537–540).
 234. `knowledge-health` cron (`0 21 * * *`, report-only): catalog sections with 2+ synced entries and no summary chunk; synced entries without chunks. One fixed Sentry message `knowledge-health: missing chunks detected`; failing checks return 500.
 235. `DocCountBadge` removed from the sidebar by Kevin (it is still rendered by `KnowledgePage.tsx`, so `getDocumentCount` stays, rule 279).
 236. `orgs.timezone_detected_at` added by hand in Neon; migration `0007` is a RECORD ONLY.
@@ -736,7 +739,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 515. **Handler.** `app/api/webhooks/clerk/route.ts` routes `email.created` to `handleEmailCreated` (`lib/clerk/invitation-email.ts`) BEFORE the transaction: check `processedWebhooks`, send, then record. A failed send answers 500 so Clerk retries; a failed record after a send answers 200 to avoid a second email.
 516. **Parser.** `helpers/clerk-email.ts` `parseInvitationEmail` (types in `types/clerk.ts`) sends ONLY when `slug` is `organization_invitation` and `delivered_by_clerk` is explicitly `false`. Fields used: `to_email_address`, `data.action_url`, `data.inviter_name`, `data.org.name`. Never log the payload: it carries the signed accept link. The dashboard's "Send Example" payload is a verification code, not an invitation.
 517. **The toggle.** Clerk Dashboard → Email → Templates → **Organizations** tab → Organization invitation → "Delivered by Clerk". The "Invitation" template under Authentication is a different one. Kevin could switch it off on the development instance (Hobby plan); the production instance is not checked. The live site uses the development instance, so the toggle affects real invitations.
-518. **Domain-ready checklist, in order:** (1) verify the domain in Resend (SPF, DKIM, DMARC); (2) change `DEFAULT_FROM` in `lib/email` and remove `RESEND_TO_EMAIL`, which redirects EVERY email, invitations included, to one address; (3) confirm the handler is deployed and `email.created` subscribed (done on the development instance); (4) turn "Delivered by Clerk" off; (5) send a test invitation. On the production Clerk instance, repeat the subscription and the toggle.
+518. **Domain-ready checklist, in order:** (1) verify the domain in Resend (SPF, DKIM, DMARC); (2) change `DEFAULT_FROM` in `lib/email` and remove `RESEND_TO_EMAIL`, which redirects EVERY email, invitations included, to one address; (3) confirm the handler is deployed and `email.created` subscribed (done on the development instance); (4) turn "Delivered by Clerk" off; (5) send a test invitation. On the production Clerk instance, repeat the subscription and the toggle. **Phase 21:** steps 1–5 are done on the development instance.
 519. **Verified.** A live test with the toggle off delivered the Kundesk design to the Resend account address. Invitations to any other address cannot arrive until the domain exists.
 
 **Accept page (520–525)**
@@ -748,6 +751,30 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 525. **Verified by Kevin:** new account (one form, then the dashboard), existing account logged out, owner logged in (message, log out, form), invitee logged in (straight in). All PRs merged; Session 11 closed.
 
 ---
+
+## Rules 526–541 — Phase 21, Session 1: the domain (NEW)
+
+**What was done (526–536)**
+526. **Domain.** `kunborneo.com` bought at Hostinger on Dec 26, 2026, one year, Rp181.166. Hostinger listed Rp209.900 (before fees and tax) as the .com renewal price. DNS is managed at Hostinger. Auto-renew, registrant email verification and 2FA were advised; not confirmed.
+527. **App address.** `kundesk.kunborneo.com` is a CNAME `kundesk` to the value Vercel showed, verified in Vercel. `NEXT_PUBLIC_APP_URL` (Production) is now `https://kundesk.kunborneo.com` and was redeployed; chat link and QR show it.
+528. **R2 CORS** now needs three origins: `https://kundesk.kunborneo.com`, `https://kundesk.vercel.app`, `http://localhost:3000`. Upload and chat on Warung Paco worked on the new address.
+529. **Redirect.** `kundesk.vercel.app` redirects to the new domain (308 advised). A manual `knowledge-health` cron run answered 200 afterwards. Vercel crons do not follow redirects, so recheck this if domain settings change.
+530. **SEO.** Hardcoded old URLs replaced in the landing metadata/JSON-LD, root layout, `PlanUpgradedEmail` preview data and README (PR "fix: use the owned domain in SEO metadata"). `helpers/share-links.test.ts` keeps the old URL as test input.
+531. **Sender.** Resend domain `kunborneo.com` verified (region Tokyo; DKIM TXT, CNAMEs `rsend` and `send`; receiving off; a `_dmarc` `p=none` record was advised, not confirmed). `DEFAULT_FROM` is `Kundesk <noreply@kunborneo.com>`. The `RESEND_TO_EMAIL` redirect is removed from code, CI, Vercel and `.env.local`. New test `lib/email/index.test.ts` (PR "feat: send emails from the owned domain"). **With `KUNDESK_EMAIL_MODE=resend`, local and preview runs email real addresses.**
+532. **Verified.** An invitation reached a real outside address in the primary inbox, `mailed-by rsend.kunborneo.com`, `signed-by kunborneo.com`, and the accept page worked. No new total test count was reported.
+533. **Incoming mail.** ImprovMX (MX and SPF TXT on `@`) forwards `kundesk@kunborneo.com`, which the code already used as `CONTACT_EMAIL`. The first test landed in spam at the forward inbox; a Gmail filter was advised (not confirmed). Replies from Gmail show Kevin's personal address. Other projects can get their own aliases (bookshop@, padel@).
+534. **Midtrans.** The production notification URL is `https://kundesk.kunborneo.com/api/webhooks/midtrans` (a browser GET answers 405, as expected). **No real notification has reached the new URL yet:** check the next real payment.
+535. **Sandbox notification URL was NOT moved** (rules 110, 374). It points at `kundesk.vercel.app`, which now redirects, so sandbox notifications may fail until it is updated.
+536. **Clerk webhook.** The development endpoint's URL was edited (not recreated) to the new domain; an `organization.updated` delivery after renaming Warung Paco worked.
+
+**Next: Clerk production (537–540)**
+537. **The main risk is data, not DNS.** A production Clerk instance is expected to start with new user and organization IDs (confirm in Clerk's docs first). The database is keyed by the current ones, and Kedai Bu Sari is a real paid Pro org.
+538. **Places to check for stored IDs before planning:** `orgs.id` and every `org_id` column, `staff_profiles.user_id`, `conversations.taken_over_by`, payments rows, R2 keys under `orgs/<orgId>/`, Redis cache keys, the org slice in Midtrans `order_id` (rules 40, 252). Grep the schema; this list may be incomplete.
+539. **On the production instance:** DNS records on `kunborneo.com`, new keys in Vercel Production, a new webhook endpoint with its NEW signing secret (rule 276), the same subscribed events including `email.created` (rule 485), "Delivered by Clerk" off (rule 517), then tests of login, invitation and Pusher auth. CI and `.env.e2e` use `E2E_ORG_ID`; decide which instance they stay on.
+540. **Decide before starting:** how existing accounts and orgs move (remap IDs, or recreate), and which domain Clerk production is set up on, given other projects will share `kunborneo.com`.
+
+**How Kevin wants dashboard work (541)**
+541. Say WHERE a value comes from and where it goes ("Vercel shows it, you type it into Hostinger"), say "create" or "edit", give a small table with one row per record, and ask for a screenshot rather than guessing labels. He was confused twice when this was left vague.
 
 ## Recurring Themes (1–124 carried forward, 125–136 added later)
 
@@ -897,7 +924,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 ## Open Items
 
 **Medium**
-1. **Domain → Clerk production migration + Resend sender + `CONTACT_EMAIL`** (rules 233, 170, 345). Hard prerequisite for the first real customer. On Nov 15 Kevin was ready to buy `kunborneo.com` at Hostinger (plan: `kundesk.kunborneo.com` for Kundesk, `kunbookshop.kunborneo.com` for Kun Bookshop, and a Resend sender on it); **on Dec 17 Kevin confirmed it has NOT been bought yet.** Migration must re-register the Clerk webhook with its NEW signing secret in the same step (rule 276). **Session 11:** the invitation email waits on the same domain (checklist in rule 518).
+1. **Clerk production migration** (rules 233, 276, 537–540). Hard prerequisite for the first real customer. The domain, Resend sender and `CONTACT_EMAIL` are done.
 2. **Still untested:** `lib/actions/knowledge.ts`, `team.ts`, `chatbot.ts`; `lib/db/queries/*`; `lib/auth`; `lib/pusher`; `lib/env.ts` (extract validators like `validateMidtransConfig`); routes `app/api/conversations/**` EXCEPT `reply`: `takeover`, `return`, `dismiss`, `messages`, `[id]` remain; `documents/upload`, `documents/usage`, `pusher/**`, `notifications/**`, `widget`, `search`, `qr`, `health`, `mock-upload`. No component tests exist. **Correction (Session 7): `lib/actions/dashboard.ts` IS tested** (`lib/actions/dashboard.test.ts`, since Session 3, extended in Session 7; it was wrongly listed here before). Suggested order: the other conversation routes (the `reply` test file is the pattern), `lib/actions/knowledge.ts`, then `lib/auth`. Rule 271 applies to every new PR. **Session 11:** `lib/actions/invitation.ts` is tested; `team.ts` (now changed) is still not.
 3. **No SQL-level tests** (everything mocks the DB): the atomic quota guard, cron candidate queries, cancelled-sweep queries, slug uniqueness, the live preview query, and the Session 7 queries (attention candidates, pinned preview, knowledge health counts, profile setup state, the handoff-free count, the hourly numbers) are unverified by tests; their RULES are tested as pure helpers.
 4. **Photo import leftovers (rule 313):** several photos per import, a photo preview, a real 100+ item photo, iPhone HEIC, no E2E test.
@@ -930,6 +957,8 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 
 30. **Invitation leftovers (Session 11, rule 524):** confirm the accept flow and `email.created` setup again on the production Clerk instance; revoke leftover test invitations (one was sent to the Kedai Bu Sari owner while testing); no component test for the accept page.
 
+31. **Phase 21 checks:** first real Midtrans notification on the new URL (rule 534); move the sandbox notification URL (rule 535); confirm auto-renew, DMARC record and Gmail filter (rules 526, 531, 533); check whether the Midtrans account profile still lists the old website address (not examined).
+
 **Lower**
 1. Midtrans follow-ups: persist `transaction_id`, `last_checked_at` for the reconcile cron, confirm settlement through Get Status inside the webhook.
 2. Sentry blind-spot audit across all catch blocks.
@@ -954,10 +983,9 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 
 ## Awaiting Kevin
 
-- **Session 11:** keep "Delivered by Clerk" **on** for the organization invitation until the domain is verified in Resend.
 - Consider removing `kundesk-live-update-chat-fixes.md` from the Project; its Pusher ordering table is superseded (rules 502–505).
 
-- **Domain.** Buy `kunborneo.com` (or another) when you are ready; it unblocks Clerk production, a deliverable Resend sender and `CONTACT_EMAIL` (Open Items Medium #1). Not bought as of Dec 17.
+- **Clerk production (next session):** decide how existing accounts and orgs should move (rule 540).
 - **ESLint ignore chore:** paste `eslint.config.mjs` so the two-line ignore for `playwright-report/` and `test-results/` can be written (Open Items Medium #17).
 - **Project Bible corrections** (the Bible is permanent and needs your explicit OK; rules 152 and 349 are the precedent): Section 3 (tech stack lists AWS S3 and CloudFront), Section 4 (diagram says "AWS S3 presigned URL"), Section 6 Layer 7 (S3 wording; the magic-byte check now runs in `process`), Section 11 (`AWS_*` variables and a missing `S3_ENDPOINT`), Section 8 "Dashboard Live Overview" (it still describes the old composition; it can be replaced by a short summary that points at the card maps in this file, and the Analytics page can get the same treatment). Also optional: add the three Midtrans keys to Section 7.
 - Paste `app/(dashboard)/dashboard/layout.tsx` if you want a decision on the `min-w-0` guard (Open Items Medium #14).
@@ -1034,3 +1062,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 - **163. Invitation email uses our own template through `email.created`; it stays dormant until the domain exists.** ✅ (rules 514–518)
 - **164. Invitation links open `/accept-invitation`; no extra "Join" step and no second sign-in.** ✅ (rules 521–523)
 - **165. Phase 20 Session 11 is CLOSED** (number provisional). No mandated first task.
+- **166. The app lives at `kundesk.kunborneo.com`; `vercel.app` redirects to it.** ✅ (rules 527, 529)
+- **167. Sender is `noreply@kunborneo.com`, no redirect override; incoming mail is forwarded per project alias.** ✅ (rules 531, 533)
+- **168. Clerk production is its own session, data plan first.** Pending. (rules 537–540)
+- **169. Phase 21 Session 1 is CLOSED.** Next: Clerk production.
