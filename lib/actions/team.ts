@@ -2,6 +2,7 @@
 
 import { clerkClient } from "@clerk/nextjs/server";
 import { requireOrg } from "@/lib/auth";
+import { getInvitationPath } from "@/helpers/invitation";
 import type { ActionResult } from "@/types/api";
 
 // ── Types ──
@@ -101,7 +102,7 @@ export async function inviteMember(rawInput: unknown): Promise<ActionResult> {
       emailAddress: email,
       role: role as TeamRole,
       // Redirect after accepting invite
-      redirectUrl: `${appUrl}/dashboard`,
+      redirectUrl: `${appUrl}${getInvitationPath(orgId)}`,
     });
 
     return { success: true, data: undefined };
