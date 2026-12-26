@@ -1,8 +1,8 @@
 # Kundesk — Phase Handoff Document
 
 > **Document Type:** Living document. Replace entirely after each phase completes. **ONE document only: never create a supplement file again (Kevin's decision, Phase 20 Session 5).** Always read `kundesk-project-bible.md` first.
-> **Last Updated:** December 24, 2026 (Phase 20 Session 9 close). Phase number is provisional; Kevin assigns the real one.
-> **How this version was made:** the previous handoff (rules 1–475) was copied unchanged by script and corrected in place wherever Session 9 changed a fact (marked inline as "Session 9": rules 92, 387, 420 and 472), then the team-availability work was added in full: a new card map after the Analytics card map, and rules 476–499. Every rule number is kept. `docs/dashboard-live-overview-plan.md` and the June supplement stay historical; `docs/midtrans-smoke-test.md` is still the payment checklist.
+> **Last Updated:** December 25, 2026 (Phase 20 Session 10 close). Phase number is provisional; Kevin assigns the real one.
+> **How this version was made:** the Session 9 handoff was copied by script, corrected in place where Session 10 changed a fact (marked "Session 10"), then rules 500–512 were added. Every rule number is kept. The June supplement stays historical, and its Pusher ordering table is superseded by rules 502–505.
 
 ---
 
@@ -16,8 +16,9 @@
 - **The dashboard overview is now interactive (Session 7, rules 405–448).** Queue capped to 5 rows (3 on phones) with filter counts and faces; manual conversations have a persistent read state (`conversations.staff_read_at`); "Prioritas Sekarang" is an action list; Knowledge KUN rows show live status and open the document preview in place; Kuota Pesan shows level colors and a contextual upgrade; "Kesehatan Operasional" is the share of conversations without a handoff; admins see a "Mulai dengan KUN" checklist until KUN is ready; "Bagikan KUN" (QR, link, embed) replaced "Stasiun Operasional"; the live transcript is a fixed-height, follow-the-newest box; "Ringkasan Aktivitas" has a per-day readout and an admin-only per-hour view; a queue row can be pinned to the live workspace on desktop; the three desktop columns always end on the same line; the landing hero preview shows this new overview.
 - **The Analytics page was redesigned (Session 8, rules 449–475; its card map follows the dashboard card map).** A plan-limited date range in the URL (`?range=7|30|90`: Free 7, Starter 30, Pro 90 days); honest daily charts (quiet days shown, no smoothed curves, gaps instead of fake zeros); locked cards on Free receive no data at all; previous-period change chips on Starter and Pro with fairness rules; topics grouped by the model but counted in code, cached and streamed behind Suspense; a weekday x hour heatmap; a monthly quota forecast for every plan; an honest handoff card (no satisfaction claims) and a new "Pertanyaan Sebelum Minta Admin" card; the plan lists and landing wording describe it accurately; the sidebar upgrade card no longer shows on Pro.
 - **Handoff words and team availability (Session 9, rules 476–499; its map follows the Analytics card map).** The handoff detector now understands staf, staff, CS, pemilik, owner, penjual and similar words, but a target word never triggers on its own, so "Berapa jumlah staff?" and "Siapa ownernya?" stay with KUN (rule 481). When KUN cannot answer it ends with "ketik hubungi admin" (rule 482). Every team member (admin or member) has their OWN "Saya siap menerima handoff" switch in a new table `staff_profiles` (rule 484); it only decides whether a NEW handoff request starts, never blocks a reply or a running chat (rule 490); an "off" lasts until the business day changes, with no cron (rule 486). When nobody is available, "hubungi admin" gets the canned "admin tidak bisa membalas" reply and the conversation stays with KUN (rule 489). The live scene shows an away desk, a quiet manual chat no longer looks busy, and "Prioritas Sekarang" has a new admin item (rules 492–493). **The KUN on/off switch does not exist yet and was held for later (rule 494).**
-- Phase 20 sessions: Session 1 = rules 318–338; Session 2 = 339–349; Session 3 = dashboard live overview 350–356; Session 4 = R2, preview, delete 357–369; Session 5 = Midtrans production keys, signature key, promo preview 370–383; Session 6 = live scene 384–404; Session 7 = interactive dashboard overview and landing preview 405–448; Session 8 = the Analytics redesign 449–475; **Session 9 = handoff words and the team availability switch 476–499.**
-- **Last full test run Kevin reported (during Session 8): 94 files, 1746 tests passing** (after the previous-period PR; later Analytics PRs added more tests whose counts were not reported, rule 453). **Session 9 added many more tests (detector tables, prompt, chat route, staff helpers, actions and queries, Clerk webhook, scene, priorities); no total was reported, rule 480.**
+- **Live updates fixed (Session 10, rules 500–512).** Functions now run in Singapore (`sin1`); chat Pusher sends are kept alive with `after()`; Pusher calls time out after 3s; dashboard events are sent after the message is saved. Kevin: smooth after many chat tries.
+- Phase 20 sessions: Session 1 = rules 318–338; Session 2 = 339–349; Session 3 = dashboard live overview 350–356; Session 4 = R2, preview, delete 357–369; Session 5 = Midtrans production keys, signature key, promo preview 370–383; Session 6 = live scene 384–404; Session 7 = interactive dashboard overview and landing preview 405–448; Session 8 = the Analytics redesign 449–475; **Session 9 = handoff words and the team availability switch 476–499.** **Session 10 = the production live-update delay, rules 500–512.**
+- **Last full test run Kevin reported (Session 10): 109 files, 1968 tests passing.**
 - **Test organizations:** Warung Paco (Free plan; the throwaway for data edits), Kedai Bu Sari (a real paid Pro org: read-only checks only, never edit its data), Warung E2E (CI only).
 - Everything below this line that says "sandbox" still describes sandbox behavior; production now exists too.
 
@@ -169,7 +170,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 51. `GET /api/health` pings Neon.
 52. `deleteOldMessages(90)` daily via `/api/cron/retention`.
 53–55. Privacy, Syarat & Ketentuan and Kebijakan Refund pages exist (Bahasa Indonesia). Facts corrected in Session 2 (rule 344); contact address is `CONTACT_EMAIL` (rule 345).
-56. Deployment is Vercel Hobby with Fluid Compute: **function timeout 300s, NOT 10s** (rule 298). 4.5 MB request body limit.
+56. Deployment is Vercel Hobby with Fluid Compute: **function timeout 300s, NOT 10s** (rule 298). 4.5 MB request body limit. **Session 10:** the function region is `sin1` (rule 500).
 57. npm audit has 7 moderate dev-tool findings; never run `npm audit fix --force`.
 58. Indexes: `notifications_org_created_idx`, `conversations_org_handoff_status_idx`, `payments_org_status_created_idx`.
 59. RLS is intentionally NOT used; isolation is `requireOrg()` + `AND org_id`.
@@ -419,7 +420,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 295. Client logic is pure and tested (`knowledge-import-draft.ts`, `-runner.ts`); the review screen uses the server's own `importRowSchema`.
 296. Dialog components live in `components/dashboard/knowledge/sections/catalog-import/`; no component tests exist in the repo.
 297. UI gotchas: amounts are text inputs with `inputMode="numeric"`; shadcn `Progress` colors itself with the undefined `bg-primary`; "bagian" means section; no shadcn Checkbox is installed.
-298. **Vercel facts (supersede the 10s premise):** Fluid Compute, Hobby default and max 300s; 4.5 MB body limit; function region `iad1`, requests in `sin1`, Neon `ap-southeast-1`. Kevin dropped the function-region change; do not raise it again.
+298. **Vercel facts (supersede the 10s premise):** Fluid Compute, Hobby default and max 300s; 4.5 MB body limit; function region `iad1`, requests in `sin1`, Neon `ap-southeast-1`. Kevin dropped the function-region change; do not raise it again. **Session 10: superseded, the region is now `sin1` (rule 500).**
 299. Production timing: 30-row read ≈ 8.43s; 17-row save 8.21s; 17-item photo read 9.16s. Read Execution Duration in Vercel runtime logs.
 300. Sentry capture gap: closed in Session 1 of Phase 20 (rules 322–323).
 301. The E2E database was recreated as a new database and seeded by hand with the Warung E2E org and chatbot rows. Hand-applied objects (`chunks_single_owner_chk`, `payments_org_pending_unique_idx`, extra indexes) may be missing; compare with main if an E2E test touching them fails. **(Session 7: a new column added by hand must be added to this database too, rule 415.)**
@@ -708,7 +709,25 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 
 ---
 
-## Recurring Themes (1–124 carried forward, 125–132 new)
+## Rules 500–512 — Phase 20, Session 10: the production live-update delay
+
+500. **Region.** `vercel.json` has `"regions": ["sin1"]`. Functions had run in `iad1` while Neon is in Singapore. In DevTools, most dashboard Server Action requests went from about 600–800 ms to 100–120 ms. Check with the `x-vercel-id` header (`sin1::sin1::…`).
+501. **Server Actions queue.** Next.js sends a client's Server Actions one at a time, so the dashboard's refetches finish as a staircase. Still true; at the new speed a cluster took about 1.5s. A single parallel fetch is parked (Open Items #25). The 2s chart debounce is intentional.
+502. **Frozen sends (the "stuck until I hover" bug).** The chat route started Pusher sends without waiting, then closed the response; Vercel could freeze the function mid-send. Proven with the DevTools Socket tab: a second message's `usage:updated` and `conversation:message` arrived only after hovering the notification panel woke the server. **Rule: every send must be awaited or passed to `after()`.** Use `after()` when the customer or a later step must not wait.
+503. **`app/api/chat/route.ts`.** `keepAlive(...sends)` = `after(Promise.allSettled(sends))` covers the Pusher sends, notifications, usage update and quota check/email chain. `fireUsageUpdated` waits for both of its tasks internally. The response never waits for them. The mock stream was left as it is.
+504. **Other sends.** `createNotification` now awaits `triggerNotificationNew`. `reply` awaits its takeover event. `dismiss` passes the canned message to `after()`, so the return event and notification do not wait. `takeover` and `return` already awaited theirs. Both server Pusher clients in `lib/pusher/index.ts` set `timeout: 3000`.
+505. **Order (replaces "Pusher before the database" in handoff and human paths).** Handoff: status update → notification → message save → takeover and message events → counter → usage event. Human: message save → message event → counter → usage event. AI mode is unchanged (events after the transaction). Consequence: a failed message save now sends no dashboard events.
+506. **Accepted or left alone (CodeRabbit).** Billing, settlement and the reconcile loop now wait for the notification push, limited by the 3s timeout. An older out-of-order race between a dismiss return event and a newer takeover can still show the wrong owner in the widget.
+507. **Tests.** Chat test files mock `after` from `next/server`. `route.handoff.test.ts` has kept-alive tests and the new ordering tests. New: `lib/db/queries/dashboard-notification.test.ts`, `lib/pusher/index.test.ts`, `app/api/conversations/[id]/dismiss/route.test.ts`; `reply/route.test.ts` extended.
+508. **Diagnosing live updates.** Network → Fetch/XHR shows slow or queued requests. Network → Socket → Messages shows when events arrive (open DevTools first, then refresh). Send test messages from a phone and do not touch the dashboard: a hover or tab switch hides the bug.
+509. **The June "25–30s Neon cold start"** may partly have been frozen sends. Not provable now.
+510. **Never paste request headers with the `cookie` line.** Login tokens were pasted in this session; Kevin was advised to sign out and in again (not confirmed).
+511. **Not verified.** Production checks of reply-to-pending and Abaikan were not reported one by one (Kevin's overall result: chat looks good and smooth; no errors in Vercel logs when checked after the `after()` fix).
+512. **Session 10 closed.** All PRs merged.
+
+---
+
+## Recurring Themes (1–124 carried forward, 125–136 added later)
 
 1. Manual Neon changes need `schema.ts` and `migrations/` kept in sync, and merge order matters.
 2. Catch-and-log everywhere means Sentry sees little; the full audit is deferred.
@@ -842,6 +861,10 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 130. One avatar answering two questions (what the conversation is doing, and whether people are willing) fights itself; give each question its own layer and say which one wins (rule 492).
 131. A mock that fails open can hide a missing mock: mock every new collaborator in every file that imports the route (rule 480).
 132. A target word never triggers on its own: require the verb, add a word boundary, and test the questions that must NOT match (rule 481).
+133. Work nobody waits for can be frozen on serverless: await it or hand it to `after()`.
+134. `await` keeps a send alive but makes everything after it wait; choose by who must not wait.
+135. A symptom that disappears when you touch the screen means the touch is waking something.
+136. Compare regions of the function and the database before tuning code.
 
 ---
 
@@ -855,8 +878,8 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 5. **Rule 201** stays monitored by `knowledge-health` only.
 6. **Playwright CI on the recreated E2E database** (rule 301): very likely green after many merges, never explicitly confirmed. (Session 7 added `conversations.staff_read_at` to it by hand, rule 415.)
 7. **Content above Free limits after a downgrade** (50 entries, 3 documents): code behavior not seen; a product decision first (rule 344).
-8. **First live billing cycle.** Kedai Bu Sari paid for Pro (period 30 days); the renewal → past-due → downgrade chain runs on real money for the first time around late December 2026. Renewal creates a Midtrans transaction and emails via Resend (sender blocked, rule 170). Watch the Vercel cron logs then, or reset the test org to Free. (The dashboard now shows "Pembayaran jatuh tempo" to admins when the org is `past_due`, rule 420.) **Session 8 note:** unless the org is paid or reset first, the chain will downgrade Kedai Bu Sari to Free in January; it is also a useful live test of the whole chain.
-9. **Test-data cleanup:** the 98% promo codes `UJIBAYAR2` and `UJIBAYAR` were deactivated (Kevin confirmed Dec 17). Still open: whether to reset Kedai Bu Sari to Free (`plan='free', subscription_status='free', messages_limit=100, current_period_end=NULL, next_billing_date=NULL`) or let the first renewal chain run on it (item 8).
+8. **Closed (Session 10):** Kedai Bu Sari's renewal is covered (Kevin). Do not raise it.
+9. **Test-data cleanup:** the 98% promo codes `UJIBAYAR2` and `UJIBAYAR` were deactivated (Kevin confirmed Dec 17).
 10. **Midtrans production checks never run explicitly:** the authenticated production endpoint check (smoke-test production step 3) and the full smoke checklist (only scenarios 1 and 8 exercised, plus two real payments). Whether to push QRIS as the default payment method is open (VA's fixed Rp 4.440 fee is large against the first-time prices).
 11. **Sentry tripwire** (rule 323): if a failing catalog import has no Sentry event, add a flush.
 12. **Not verified in production:** from Session 6, the quota 80% and 100% scene moments, the `kun-exchange` moment for the second and later AI messages on a real widget conversation, the "+N handoff lain menunggu" chip with several pending conversations, and the Clerk name lookup with a second real team member; from Session 7, `staff_read_at` behavior on the production database (confirm the production column exists if production is a different database from the main one), the pin's auto-release on expiry (only checked by aging a throwaway conversation with SQL), the hourly view on a real Pro org with a long history, and the live "Memproses → Siap" flip of a document on production. Kevin's manual checks on the dev setup passed. From Session 8: the quota forecast's run-out and full states (both test orgs showed "belum cukup data" or "cukup sampai reset"), the change chips for the two rate cards and the response-time chip on real data (the test orgs never had 5 conversations in both windows), the neutral handoff box (under 5 conversations), and the `failed` states of the two streamed cards (they only run when a query throws).
@@ -872,6 +895,12 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 22. **The KUN on/off switch and an off page** (rule 494): Konfigurasi has no control for `chatbots.isActive`; an inactive chatbot makes the chat page, the QR route and the widget answer 404. Decide the off page (business contact vs the slug-enumeration protection) before building.
 23. **Availability small items (rules 489–491, 497):** staff are never told that a customer asked for an admin while everyone was off (a PostHog event or a counter); people who are off still hear the handoff sound and see the bell (`pusher-provider.tsx`, `use-pusher-channel.ts` not read); another person's switch change takes up to 30s; a failed staff send removes the bubble and shows a generic toast; the unused `(org_id, is_available)` index; the reset moment is local midnight (a fixed morning hour is one number); members who never opened the dashboard have no row.
 24. **Not verified in production (Session 9, rule 496):** the next-day reset in real time, the live `organizationMembership.deleted` delivery, the two-organization check, the hint with the real model across phrasings, another person's switch reaching a dashboard within 30 seconds, the toast on touch devices.
+
+25. **Fetch the live overview data in one parallel request** (rule 501). Only if the cards feel staggered again.
+26. **`usage:updated` can be one short** when two AI turns overlap: send the count returned by the guarded update. Own PR.
+27. **Look for other unawaited work** outside the routes fixed here (document processing events, billing, crons, `trackEvent`). Not examined.
+28. **The mock-mode stream** does not wait for its completion handler (mock only).
+29. **Widget ordering race** (rule 506).
 
 **Lower**
 1. Midtrans follow-ups: persist `transaction_id`, `last_checked_at` for the reconcile cron, confirm settlement through Get Status inside the webhook.
@@ -898,7 +927,6 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 ## Awaiting Kevin
 
 - **Domain.** Buy `kunborneo.com` (or another) when you are ready; it unblocks Clerk production, a deliverable Resend sender and `CONTACT_EMAIL` (Open Items Medium #1). Not bought as of Dec 17.
-- **Kedai Bu Sari's first renewal (around late December):** decide whether to let the renewal → past-due → downgrade chain run on it as a live test (it will drop to Free in January unless paid) or reset it to Free now (Open Items Medium #8 and #9).
 - **ESLint ignore chore:** paste `eslint.config.mjs` so the two-line ignore for `playwright-report/` and `test-results/` can be written (Open Items Medium #17).
 - **Project Bible corrections** (the Bible is permanent and needs your explicit OK; rules 152 and 349 are the precedent): Section 3 (tech stack lists AWS S3 and CloudFront), Section 4 (diagram says "AWS S3 presigned URL"), Section 6 Layer 7 (S3 wording; the magic-byte check now runs in `process`), Section 11 (`AWS_*` variables and a missing `S3_ENDPOINT`), Section 8 "Dashboard Live Overview" (it still describes the old composition; it can be replaced by a short summary that points at the card maps in this file, and the Analytics page can get the same treatment). Also optional: add the three Midtrans keys to Section 7.
 - Paste `app/(dashboard)/dashboard/layout.tsx` if you want a decision on the `min-w-0` guard (Open Items Medium #14).
@@ -967,3 +995,8 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 - **155. The KUN on/off switch is held for later.** Pending. (rule 494)
 - **156. The switch-off dialog is skipped and the customer's side of an inactive admin in a manual chat is planned for the future.** Pending. (rule 495)
 - **157. Phase 20 Session 9 is CLOSED** (number provisional). The next chat has no mandated first task.
+- **158. Functions run in `sin1`.** ✅ (rule 500)
+- **159. Background sends use `after()` or `await`; Pusher has a 3s timeout.** ✅ (rules 502–504)
+- **160. Dashboard events are sent after the message is saved.** ✅ (rule 505)
+- **161. Fetch-together is parked.** Pending. (rule 501)
+- **162. Phase 20 Session 10 is CLOSED** (number provisional). No mandated first task.
