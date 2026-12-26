@@ -126,7 +126,7 @@ const PeakHoursCard = ({
             <ActivityHeatmapGrid grid={data} summary={summary} />
 
             {/* Period breakdown — 4 summary chips below the grid, pinned to the bottom */}
-            <div className="grid grid-cols-4 gap-2 mt-4">
+            <div className="grid grid-cols-4 gap-2 mt-auto">
               {periods.map((period) => (
                 <div
                   key={period.label}

@@ -27,6 +27,7 @@ interface ActivityHeatmapGridProps {
 const GRID_STYLE: CSSProperties = {
   display: "grid",
   gridTemplateColumns: "28px repeat(24, minmax(10px, 1fr))",
+  height: "20px",
   gap: "2px",
 };
 
@@ -113,7 +114,7 @@ const ActivityHeatmapGrid = ({ grid, summary }: ActivityHeatmapGridProps) => {
         <div
           role="group"
           aria-label="Peta jumlah pesan pelanggan per hari dan jam"
-          className="min-w-[330px]"
+          className="min-w-[330px] pr-1"
           onKeyDown={handleKeyDown}
           onMouseLeave={() => setActive(null)}
           onBlur={handleBlur}
