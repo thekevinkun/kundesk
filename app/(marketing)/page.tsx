@@ -53,7 +53,7 @@ export default async function MarketingPage() {
     name: "Kundesk",
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
-    url: "https://kundesk.vercel.app",
+    url: "https://kundesk.kunborneo.com",
     description:
       "Platform AI customer service untuk bisnis Indonesia. Ditenagai oleh KUN — AI asisten virtual yang menjawab pelanggan 24/7 berdasarkan dokumen, foto daftar harga, dan isian manual dari bisnis kamu.",
     inLanguage: "id",
@@ -76,7 +76,7 @@ export default async function MarketingPage() {
     creator: {
       "@type": "Organization",
       name: "Kun Borneo",
-      url: "https://kundesk.vercel.app",
+      url: "https://kundesk.kunborneo.com",
     },
   };
 

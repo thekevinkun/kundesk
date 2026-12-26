@@ -195,6 +195,6 @@ PlanUpgradedEmail.PreviewProps = {
   orderId: "KUNDESK-org_3ELK-STARTER-1781251199903",
   paidAt: "12 Juni 2026",
   periodEnd: "12 Juli 2026",
-  dashboardUrl: "https://kundesk.vercel.app/dashboard",
+  dashboardUrl: "https://kundesk.kunborneo.com/dashboard",
   logoUrl: EMAIL_PREVIEW_LOGO_URL,
 };

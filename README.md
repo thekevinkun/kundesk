@@ -7,7 +7,7 @@
 
 Kundesk lets business owners teach **KUN**, an AI assistant that answers customer questions 24/7, in Bahasa Indonesia, using only their own content. Start from whatever you already have: upload a document (menu, FAQ, price list), paste a price list or photograph a menu, or fill in a simple form.
 
-**Live demo:** [kundesk.vercel.app](https://kundesk.vercel.app)
+**Live demo:** [kundesk.kunborneo.com](https://kundesk.kunborneo.com)
 
 ---
 

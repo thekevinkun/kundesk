@@ -46,10 +46,10 @@ export const metadata: Metadata = {
     "kundesk",
     "kun borneo",
   ],
-  authors: [{ name: "Kun Borneo", url: "https://kundesk.vercel.app" }],
+  authors: [{ name: "Kun Borneo", url: "https://kundesk.kunborneo.com" }],
   creator: "Kun Borneo",
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL ?? "https://kundesk.vercel.app",
+    process.env.NEXT_PUBLIC_APP_URL ?? "https://kundesk.kunborneo.com",
   ),
 
   // ── Favicon + PWA icons ──
