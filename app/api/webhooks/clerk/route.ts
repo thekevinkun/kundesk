@@ -6,6 +6,7 @@ import * as Sentry from "@sentry/nextjs";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { sendWelcomeEmail } from "@/lib/email";
+import { handleEmailCreated } from "@/lib/clerk/invitation-email";
 import {
   orgs,
   chatbots,
@@ -20,7 +21,8 @@ type ClerkOrgEvent =
   | "organization.updated"
   | "organization.deleted"
   | "organizationMembership.created"
-  | "organizationMembership.deleted";
+  | "organizationMembership.deleted"
+  | "email.created";
 
 // Shape of the org data Clerk sends inside the event payload
 interface ClerkOrgData {
@@ -73,6 +75,9 @@ export async function POST(req: Request) {
   }
 
   const { type, data } = payload;
+
+  // Emails have their own flow: send first, record after
+  if (type === "email.created") return handleEmailCreated(svixId, data);
 
   // ── 3. Handle event + claim atomically in one transaction ──
   // Both the processedWebhooks insert and org mutation must succeed together

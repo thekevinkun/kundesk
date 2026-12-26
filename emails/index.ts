@@ -6,3 +6,4 @@ export { default as PastDueEmail } from "./PastDueEmail";
 export { default as HandoffEmail } from "./HandoffEmail";
 export { default as PaymentPendingEmail } from "./PaymentPendingEmail";
 export { default as PlanUpgradedEmail } from "./PlanUpgradedEmail";
+export { default as InvitationEmail } from "./InvitationEmail";

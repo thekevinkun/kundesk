@@ -12,6 +12,7 @@ import {
   HandoffEmail,
   PaymentPendingEmail,
   PlanUpgradedEmail,
+  InvitationEmail,
 } from "@/emails";
 import { getPaymentMethodLabel } from "@/types/billing";
 import type { PlanName } from "@/types/billing";
@@ -330,6 +331,31 @@ export async function sendPlanUpgradedEmail(
   await sendEmail({
     to,
     subject: `Pembayaran plan ${PLAN_LABELS[plan]} berhasil 🎉`,
+    html,
+  });
+}
+
+export async function sendInvitationEmail(
+  to: string,
+  orgName: string,
+  inviterName: string | null,
+  inviteUrl: string,
+  expiresInDays: number | null,
+  logoUrl: string,
+): Promise<void> {
+  const html = await render(
+    InvitationEmail({
+      orgName,
+      inviterName,
+      inviteUrl,
+      expiresInDays,
+      logoUrl,
+    }),
+  );
+
+  await sendEmail({
+    to,
+    subject: `Undangan bergabung dengan ${orgName} di Kundesk`,
     html,
   });
 }

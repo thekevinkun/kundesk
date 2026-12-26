@@ -58,6 +58,10 @@ vi.mock("@clerk/nextjs/server", () => ({ clerkClient: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: mockEnv }));
 vi.mock("@/lib/db", () => ({ db: mockDb }));
 vi.mock("@/lib/email", () => ({ sendWelcomeEmail: vi.fn() }));
+const mockHandleEmail = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/clerk/invitation-email", () => ({
+  handleEmailCreated: mockHandleEmail,
+}));
 // NEW: Sentry is a spy, never the real client (rule 267)
 vi.mock("@sentry/nextjs", () => ({ captureMessage: mockCaptureMessage }));
 // NEW: drizzle operators become plain data so the delete's WHERE can be asserted (rule 273);
@@ -606,6 +610,20 @@ describe("POST /api/webhooks/clerk", () => {
       await flush();
       expect(status).toBe(200);
       expect(console.error).toHaveBeenCalled();
+    });
+  });
+
+  describe("email.created", () => {
+    it("goes to the email handler and opens no transaction", async () => {
+      const data = { slug: "organization_invitation" };
+      mockVerify.mockReturnValue({ type: "email.created", data });
+      mockHandleEmail.mockResolvedValue(new Response("OK", { status: 200 }));
+
+      const { status } = await send();
+
+      expect(status).toBe(200);
+      expect(mockHandleEmail).toHaveBeenCalledWith(SVIX_ID, data);
+      expect(mockDb.transaction).not.toHaveBeenCalled();
     });
   });
 
