@@ -50,7 +50,6 @@ jobs:
       MIDTRANS_CLIENT_KEY: Mid-client-fake
       MIDTRANS_IS_PRODUCTION: "false"
       RESEND_API_KEY: re_fake
-      RESEND_TO_EMAIL: fake@example.com
       KUNDESK_AI_MODE: mock
       KUNDESK_EMBEDDING_MODE: mock
       KUNDESK_STORAGE_MODE: mock
@@ -154,7 +153,6 @@ jobs:
       AWS_SECRET_ACCESS_KEY: fake_secret
       AWS_REGION: ap-southeast-1
       RESEND_API_KEY: re_fake
-      RESEND_TO_EMAIL: fake@example.com
 
     steps:
       - name: Checkout

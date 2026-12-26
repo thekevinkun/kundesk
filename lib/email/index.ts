@@ -1,5 +1,5 @@
 // Resend email client — transactional emails via React Email templates
-// Mock mode logs to console. Real mode sends via Resend API using onboarding@resend.dev
+// Mock mode logs to console. Real mode sends via Resend API from the owned domain kunborneo.com
 
 import { render } from "@react-email/render";
 import { env } from "@/lib/env";
@@ -17,9 +17,8 @@ import {
 import { getPaymentMethodLabel } from "@/types/billing";
 import type { PlanName } from "@/types/billing";
 
-// onboarding@resend.dev — Resend's free sender, no custom domain needed
-// Switch to "Kundesk <noreply@kundesk.app>" once domain is verified
-const DEFAULT_FROM = "Kundesk <onboarding@resend.dev>";
+// Sender on the domain verified in Resend. No mailbox behind it, so replies are not received
+const DEFAULT_FROM = "Kundesk <noreply@kunborneo.com>";
 
 // ── Plan label map — local to this file, mirrors PLAN_CONFIG.label in dashboard ──
 const PLAN_LABELS: Record<PlanName, string> = {
@@ -39,9 +38,8 @@ interface EmailPayload {
 async function sendEmail(payload: EmailPayload): Promise<void> {
   const from = payload.from ?? DEFAULT_FROM;
 
-  // Resend free plan restriction — can only send to verified email until domain is added
-  // Change RESEND_TO_EMAIL in .env once custom domain is verified
-  const to = process.env.RESEND_TO_EMAIL ?? payload.to;
+  // Every email goes to its real recipient
+  const to = payload.to;
 
   if (env.emailMode === "mock") {
     console.log("\n📧 [MOCK EMAIL]");
