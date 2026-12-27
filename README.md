@@ -32,7 +32,7 @@ KUN answers exclusively from what each business gives it: uploaded documents plu
 
 KUN also knows the real day and time in the business's own timezone, and whether the business is open right now is computed in code from the structured opening hours, not left to the model.
 
-When a customer needs a human, they can ask KUN to connect them with the business owner. KUN detects the request, notifies the dashboard instantly, and holds the conversation gracefully until staff takes over. When staff is done, KUN resumes automatically.
+When a customer needs a human, they can ask for an admin, staff or the owner. KUN detects the request and notifies the dashboard instantly, and staff take over, then hand the chat back to KUN when they're done. If nobody on the team is available, KUN says so and keeps helping.
 
 ---
 
@@ -87,11 +87,13 @@ This validates the product-market fit signal: Indonesian SMEs recognize the prob
 - **Business-timezone aware** — KUN states the right day, time and open/closed status; the timezone is auto-detected for Indonesian zones and can be changed in Settings
 - **Multiple delivery channels** — shareable public chat link, QR code (print it on your counter or menu), and embeddable web widget
 - **Human handoff** — take over any KUN conversation manually from the dashboard; return to KUN when done; dismiss pending requests with a canned message
-- **Live dashboard** — real-time conversation monitoring, stat cards, and Chart.js analytics (daily trend, monthly comparison, weekly breakdown)
+- **Live dashboard** — an illustrated live view of the current conversation, a handoff queue, priority actions, and QR/link/embed sharing
+- **Analytics** — 7, 30 or 90 days of history by plan, with question topics, a busiest-hours heatmap, handoff insights and a quota forecast (some cards are paid only)
+- **Team** — email invitations with Kundesk's own template, and a personal "ready for handoff" switch for each member
 - **Subscription billing** — GoPay, OVO, DANA, BCA Virtual Account via Midtrans; three plans in Rupiah (Free, Starter, Pro)
 - **Discount system** — promo codes with per-plan applicability, validity windows, and max-use limits
 - **Quota notifications** — real-time alerts at 80% and 100% usage, monthly reset notification, plan upgrade confirmation
-- **Dark mode** — full token-based theme switching via `next-themes`
+- **Dark mode** — full token-based theme switching via `@teispace/next-themes`
 - **KUN customization** — accent color picker, language setting (ID / EN / both), quick replies, system prompt addendum
 
 ### For Customers
@@ -121,7 +123,7 @@ This validates the product-market fit signal: Indonesian SMEs recognize the prob
 | Analytics | PostHog (server-side, 7 tracked events) |
 | Error Tracking | Sentry (PII scrubbed before send) |
 | Validation | Zod v4 |
-| Testing | Vitest (1,289 tests in 49 files) + Playwright E2E (30 tests) |
+| Testing | Vitest (1,992 tests in 115 files) + Playwright E2E (30 tests) |
 | CI/CD | GitHub Actions — typecheck → lint → test → build → E2E |
 | Deployment | Vercel (built-in cron, auto-deploy on push) |
 
@@ -213,11 +215,9 @@ Manual subscription management via Vercel Cron: daily renewal check → Midtrans
 
 **Root cause:** `triggerOrgEvent()` fired Pusher notifications *before* `db.transaction()` committed. TanStack Query refetched immediately on Pusher event, but the DB write hadn't committed yet — the query saw stale data.
 
-**Solution:** Separated Pusher ordering by path:
-- **AI-mode (`handleStreamComplete`):** Fire Pusher *AFTER* transaction. The LLM stream is already done; no user-facing latency from the DB write.
-- **Human/handoff paths:** Fire Pusher *BEFORE* writes. User is actively waiting; small inserts are fast; cold-start risk is real.
+**Solution:** Messages are saved first, then the Pusher event is sent. Sends that the customer shouldn't wait for go into Next.js `after()`, so the serverless function can't freeze them mid-send.
 
-**Learning:** "Fire before to avoid cold start" doesn't apply to all paths. Cold start risk is real for user-waiting scenarios, not for async background tasks that finish hours later.
+**Learning:** On serverless, background work must be awaited or explicitly kept alive. Otherwise it may only finish when another request wakes the function.
 
 ### 2. Quota Webhook Silent Failure
 
@@ -249,9 +249,9 @@ Manual subscription management via Vercel Cron: daily renewal check → Midtrans
 
 **Problem:** Stripe is market-leading, well-documented, production-proven. Why deviate?
 
-**Answer:** Stripe doesn't support GoPay, OVO, DANA, BCA Virtual Account — the payment methods 95% of Indonesian SMEs use. Market fit > developer convenience.
+**Answer:** Stripe doesn't support GoPay, OVO, DANA, BCA Virtual Account — payment methods Indonesians commonly use. Market fit > developer convenience.
 
-**Implementation:** Midtrans lacks native recurring subscriptions, so we built manual renewal via Vercel Cron + daily checks + Midtrans charge creation + payment links via Resend. Same outcome, slightly more code, but every rupiah collected goes to the business (not a third-party subscription middleman).
+**Implementation:** Midtrans lacks native recurring subscriptions, so we built manual renewal via Vercel Cron + daily checks + Midtrans charge creation + payment links via Resend. Same outcome, slightly more code.
 
 **Learning:** Early-stage products must fit their market, even if it means more integration complexity. Stripe would have been "wrong" here despite being "easier."
 
@@ -320,7 +320,7 @@ kundesk/
 
 ---
 
-## Database Schema (13 Tables)
+## Database Schema (14 Tables)
 
 | Table | Purpose |
 |---|---|
@@ -337,6 +337,7 @@ kundesk/
 | `notifications` | In-dashboard notification feed (8 types) |
 | `payments` | Payment history per org |
 | `promoCodes` | Discount codes with validity, max uses, per-plan applicability |
+| `staff_profiles` | Per-member handoff availability |
 
 ---
 
@@ -380,7 +381,7 @@ E2E coverage:
 
 ## Running Locally
 
-> All external services have a `mock` mode. You can run the full product with only Clerk and Neon credentials.
+> All external services have a `mock` mode. You can run the full product with only Clerk, Neon and Upstash credentials.
 
 **1. Clone and install**
 ```bash
