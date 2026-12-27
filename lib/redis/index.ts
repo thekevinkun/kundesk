@@ -294,23 +294,30 @@ export async function cacheSetOrSkip(
   );
 }
 
+// Local dev shares Redis with production but has its own database, and both use the same slugs.
+// A separate root stops a local run from handing its org IDs to the live chat page.
+const CACHE_ROOT =
+  process.env.NODE_ENV === "development"
+    ? "kundesk:dev:cache"
+    : "kundesk:cache";
+
 // Cache key helpers — centralized so naming is never inconsistent
 export const CacheKeys = {
   // Keyed by slug — used in chat route (entry point is always slug)
-  orgBySlug: (slug: string) => `kundesk:cache:org:slug:${slug}`,
+  orgBySlug: (slug: string) => `${CACHE_ROOT}:org:slug:${slug}`,
   // Keyed by orgId — used for invalidation from billing/chatbot actions
-  orgById: (orgId: string) => `kundesk:cache:org:id:${orgId}`,
+  orgById: (orgId: string) => `${CACHE_ROOT}:org:id:${orgId}`,
   // Keyed by orgId — chatbot config rarely changes
-  chatbot: (orgId: string) => `kundesk:cache:chatbot:${orgId}`,
+  chatbot: (orgId: string) => `${CACHE_ROOT}:chatbot:${orgId}`,
   // Keyed by orgId — compiled business profile block (cached by the chat route in a later PR)
-  profile: (orgId: string) => `kundesk:cache:profile:${orgId}`,
+  profile: (orgId: string) => `${CACHE_ROOT}:profile:${orgId}`,
   // Topic grouping of customer questions — keyed by org and a fingerprint of the question set
   // Stores topic labels and positions only, never customer text
   analyticsTopics: (orgId: string, fingerprint: string) =>
-    `kundesk:cache:analytics:topics:${orgId}:${fingerprint}`,
+    `${CACHE_ROOT}:analytics:topics:${orgId}:${fingerprint}`,
   // Short "grouping just failed" marker — stops every page render re-trying a service that is down
   analyticsTopicsFailed: (orgId: string) =>
-    `kundesk:cache:analytics:topics-failed:${orgId}`,
+    `${CACHE_ROOT}:analytics:topics-failed:${orgId}`,
 } as const;
 
 // Org cache TTL — 5 minutes
