@@ -1,20 +1,20 @@
 # Kundesk — Phase Handoff Document
 
 > **Document Type:** Living document. Replace entirely after each phase completes. **ONE document only: never create a supplement file again (Kevin's decision, Phase 20 Session 5).** Always read `kundesk-project-bible.md` first.
-> **Last Updated:** December 26, 2026 (Phase 21 Session 1 close).
-> **How this version was made:** the Phase 20 Session 11 handoff was copied by script, corrected in place where Phase 21 Session 1 changed a fact, then rules 526–541 were added. Every rule number is kept. The June supplement stays historical, and its Pusher ordering table is superseded by rules 502–505.
+> **Last Updated:** December 27, 2026 (Phase 21 Session 2 close).
+> **How this version was made:** the Phase 21 Session 1 handoff was copied by script, corrected in place where Session 2 changed a fact, then rules 542–556 were added. Every rule number is kept. The June supplement stays historical, and its Pusher ordering table is superseded by rules 502–505.
 
 ---
 
 ## Current State (read this first)
 
-- **NEXT SESSION: Clerk production (rules 537–540). Plan the existing data first; change no keys before that plan is agreed.**
+- **Clerk is on PRODUCTION (Phase 21 Session 2, rules 542–556).** Warung Paco and Kedai Bu Sari were moved to new org and user IDs. The next session has no mandated first task.
 - **The domain is live (Phase 21 Session 1, rules 526–536).** `kundesk.kunborneo.com` is the real address, `kundesk.vercel.app` redirects to it, emails send from `noreply@kunborneo.com` to real recipients, `kundesk@kunborneo.com` is forwarded to Kevin.
 
 - **Midtrans is LIVE in production with real money.** Three keys exist (rule 370): Server Key (API calls), Client Key (Snap), Signature Secret Key (verifies notifications, `MIDTRANS_SIGNATURE_KEY`, rule 372). Two real payments were made with a 98% promo on Pro (Rp 2.980); after the signature fix the second worked end to end (rules 373, 377).
 - **Promo prices show on the plan cards** (rule 376). `applicable_plans` must be a JSON array string like `["pro"]` (rule 375).
 - **Storage is Cloudflare R2**, not AWS S3 (rule 357). Document preview exists (360–362); deleting a document or purging an org also deletes the stored files (364–365).
-- **Still on the dev Clerk instance.** The domain it needed now exists (`kunborneo.com`, bought Dec 26, 2026). The Resend sender has moved to it (rule 170 resolved).
+- **Live site = Clerk production + Neon `Production`. Local = Clerk development + Neon `dev`. CI/E2E = Clerk development + `e2e-test`** (rule 545).
 - **Live scene (Session 6, rules 384–404):** "Ruang Percakapan Live" is an illustrated, state-driven scene (customer, gold KUN robot, admin on isometric tiles). Packets, rings and pop-ups play only for real Pusher events.
 - **The dashboard overview is now interactive (Session 7, rules 405–448).** Queue capped to 5 rows (3 on phones) with filter counts and faces; manual conversations have a persistent read state (`conversations.staff_read_at`); "Prioritas Sekarang" is an action list; Knowledge KUN rows show live status and open the document preview in place; Kuota Pesan shows level colors and a contextual upgrade; "Kesehatan Operasional" is the share of conversations without a handoff; admins see a "Mulai dengan KUN" checklist until KUN is ready; "Bagikan KUN" (QR, link, embed) replaced "Stasiun Operasional"; the live transcript is a fixed-height, follow-the-newest box; "Ringkasan Aktivitas" has a per-day readout and an admin-only per-hour view; a queue row can be pinned to the live workspace on desktop; the three desktop columns always end on the same line; the landing hero preview shows this new overview.
 - **The Analytics page was redesigned (Session 8, rules 449–475; its card map follows the dashboard card map).** A plan-limited date range in the URL (`?range=7|30|90`: Free 7, Starter 30, Pro 90 days); honest daily charts (quiet days shown, no smoothed curves, gaps instead of fake zeros); locked cards on Free receive no data at all; previous-period change chips on Starter and Pro with fairness rules; topics grouped by the model but counted in code, cached and streamed behind Suspense; a weekday x hour heatmap; a monthly quota forecast for every plan; an honest handoff card (no satisfaction claims) and a new "Pertanyaan Sebelum Minta Admin" card; the plan lists and landing wording describe it accurately; the sidebar upgrade card no longer shows on Pro.
@@ -23,7 +23,7 @@
 - **Live updates fixed (Session 10, rules 500–512).** Functions now run in Singapore (`sin1`); chat Pusher sends are kept alive with `after()`; Pusher calls time out after 3s; dashboard events are sent after the message is saved. Kevin: smooth after many chat tries.
 - Phase 20 sessions: Session 1 = rules 318–338; Session 2 = 339–349; Session 3 = dashboard live overview 350–356; Session 4 = R2, preview, delete 357–369; Session 5 = Midtrans production keys, signature key, promo preview 370–383; Session 6 = live scene 384–404; Session 7 = interactive dashboard overview and landing preview 405–448; Session 8 = the Analytics redesign 449–475; **Session 9 = handoff words and the team availability switch 476–499.** **Session 10 = the production live-update delay, rules 500–512.** **Session 11 = the invitation email and the accept page, rules 513–525.**
 - **Last full test run Kevin reported (Session 10): 109 files, 1968 tests passing.** Session 11: all tests passed; the new count was not reported.
-- **Test organizations:** Warung Paco (Free plan; the throwaway for data edits), Kedai Bu Sari (a real paid Pro org: read-only checks only, never edit its data), Warung E2E (CI only).
+- **Organizations (live):** Warung Paco `org_3O1OVF7rxLpapMMBr2QkbB9cJQZ` (throwaway for data edits), Kedai Bu Sari `org_3O1PYLBZIZCgcTcITaiTxKJMYpr` (real paid Pro org: read-only checks only). Warung E2E is CI only. Local `dev` still holds the OLD IDs.
 - Everything below this line that says "sandbox" still describes sandbox behavior; production now exists too.
 
 ---
@@ -776,6 +776,33 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 **How Kevin wants dashboard work (541)**
 541. Say WHERE a value comes from and where it goes ("Vercel shows it, you type it into Hostinger"), say "create" or "edit", give a small table with one row per record, and ask for a screenshot rather than guessing labels. He was confused twice when this was left vague.
 
+## Rules 542–556 — Phase 21, Session 2: Clerk production (NEW)
+
+**Plan and decisions**
+542. **What Clerk does between instances.** Production starts empty, user IDs are new, organizations are not imported by Clerk's CLI, and development social credentials do not carry over. Rules 537–540 are resolved by this section.
+543. **Kevin's decision: start fresh, keeping only Kedai Bu Sari and Warung Paco.** The other development users came from the LinkedIn launch, only logged in, and are inactive. No user import was done.
+544. **No code changed this session** (no PR). Last reported test run is unchanged from earlier sessions.
+
+**Environments**
+545. **Neon has `Production` (live), `dev` (local, a copy from before the move, old IDs) and `e2e-test`** (rule 301). Local `DATABASE_URL` points at `dev`. **Hand-added columns now go into three branches** (changes rule 415). `dev` and `Production` do not sync. Redis and R2 are still shared, and both use the slugs `warung-paco` / `kedai-bu-sari`: a local run can put the old org ID in the slug cache for up to 5 minutes, which the live chat page would read.
+546. **Clerk production** is on `kundesk.kunborneo.com` (Secondary application). DNS at Hostinger: CNAMEs `clerk.kundesk`, `accounts.kundesk`, `clkmail.kundesk`, `clk._domainkey.kundesk`, `clk2._domainkey.kundesk`, and TXT `_dmarc.kundesk`. All verified.
+547. **Google sign-in** uses Kevin's own OAuth client (Google Cloud project `kundesk`), publishing status "In production", no verification submitted. Keep to name, email and profile scopes: then the 100-user cap does not apply. The consent screen may not show the app name or logo until branding is verified.
+548. **Vercel Production** has the live publishable key, secret key and webhook signing secret. Local, Preview and CI keep development values.
+549. **Webhooks.** A new production endpoint on `/api/webhooks/clerk` with the seven events of rules 485 and 518; "Delivered by Clerk" off for the organization invitation. Kevin was told to disable (not delete) the development endpoint; not separately confirmed. Without it, local changes to orgs or members do not reach any database, and a local invitation sends NO email if "Delivered by Clerk" is still off on development.
+
+**The data move**
+550. **IDs.** Warung Paco `org_3K0uyrJWAfSYgYlyjErrJd9E4Nj` → `org_3O1OVF7rxLpapMMBr2QkbB9cJQZ`, owner `user_3K0uw9HJ7EsagdOmiHJ0klKlZj6` → `user_3O1O6fN7OyM5La4EWg6Vc16zMuM`. Kedai Bu Sari `org_3FnotasVJI2hI8uioBrIOcgmXhk` → `org_3O1PYLBZIZCgcTcITaiTxKJMYpr`, owner `user_3Fnoqe8Yy2b4nicutle4txMMs6G` → `user_3O1PVRsYBwJvImdBOSiNQ3yn6Bm`. Orgs were created in Clerk BEFORE the webhook existed, so `organization.created` could not insert duplicate rows.
+551. **Method.** One `DO` block (all or nothing): copy the `orgs` row under the new ID keeping the slug, move `org_id` in 11 tables, remap the owner in `staff_profiles.user_id`, `conversations.taken_over_by` and `orgs.created_by`, rewrite `documents.s3_key`, check nothing still points at the old ID, then delete the old row. Rehearsed on a Neon branch with matching counts before and after. Non-owner `staff_profiles` rows were removed (recreated lazily); two old Warung Paco takeovers keep a former member's ID and show as other staff.
+552. **R2.** The three files were COPIED to `orgs/<newId>/`. The old objects stay on purpose: `dev` still points at them. The one-off script was deleted.
+553. **Verified.** Kevin ran the switch and reported that all tests passed and nothing broke. The rehearsal counts were pasted; the Production counts were not. The invitation to Rhayana was not reported separately.
+
+**Leftovers and how to work**
+554. **Old org rows remain in `Production`** (about 18, not moved). Their public chat pages still resolve and crons still see them. Remove them later, after checking each is empty; deleting cascades.
+555. **Keep the Neon branch `backup-before-clerk`** (auto-delete off) until the old rows are cleaned up.
+556. **Kevin's working rules (Session 2):** say exactly WHERE each action happens (his computer, the R2 bucket, Neon branch, which Clerk instance); say beforehand what he will see that looks broken but is expected; "start fresh" and "copy" must say what is kept. He was frustrated when "a `scripts` folder" did not say "in the project" and he created it in R2.
+
+---
+
 ## Recurring Themes (1–124 carried forward, 125–136 added later)
 
 1. Manual Neon changes need `schema.ts` and `migrations/` kept in sync, and merge order matters.
@@ -918,13 +945,16 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 138. "The signed-in person is a member" does not mean "the invited person joined"; check whose link it is.
 139. When the browser's copy of a user can lag, ask the server.
 140. With a redirected inbox, the address that receives an email is not the address it was meant for.
+141. An identity provider's instances do not share IDs: plan the data before changing keys.
+142. Rehearse a data move on a database branch and compare counts before and after.
+143. Name the place: a "folder" can be read as any system that has folders.
 
 ---
 
 ## Open Items
 
 **Medium**
-1. **Clerk production migration** (rules 233, 276, 537–540). Hard prerequisite for the first real customer. The domain, Resend sender and `CONTACT_EMAIL` are done.
+1. **Clerk production migration: DONE** (Phase 21 Session 2, rules 542–556). Leftovers are item 32.
 2. **Still untested:** `lib/actions/knowledge.ts`, `team.ts`, `chatbot.ts`; `lib/db/queries/*`; `lib/auth`; `lib/pusher`; `lib/env.ts` (extract validators like `validateMidtransConfig`); routes `app/api/conversations/**` EXCEPT `reply`: `takeover`, `return`, `dismiss`, `messages`, `[id]` remain; `documents/upload`, `documents/usage`, `pusher/**`, `notifications/**`, `widget`, `search`, `qr`, `health`, `mock-upload`. No component tests exist. **Correction (Session 7): `lib/actions/dashboard.ts` IS tested** (`lib/actions/dashboard.test.ts`, since Session 3, extended in Session 7; it was wrongly listed here before). Suggested order: the other conversation routes (the `reply` test file is the pattern), `lib/actions/knowledge.ts`, then `lib/auth`. Rule 271 applies to every new PR. **Session 11:** `lib/actions/invitation.ts` is tested; `team.ts` (now changed) is still not.
 3. **No SQL-level tests** (everything mocks the DB): the atomic quota guard, cron candidate queries, cancelled-sweep queries, slug uniqueness, the live preview query, and the Session 7 queries (attention candidates, pinned preview, knowledge health counts, profile setup state, the handoff-free count, the hourly numbers) are unverified by tests; their RULES are tested as pure helpers.
 4. **Photo import leftovers (rule 313):** several photos per import, a photo preview, a real 100+ item photo, iPhone HEIC, no E2E test.
@@ -959,6 +989,8 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 
 31. **Phase 21 checks:** first real Midtrans notification on the new URL (rule 534); move the sandbox notification URL (rule 535); confirm auto-renew, DMARC record and Gmail filter (rules 526, 531, 533); check whether the Midtrans account profile still lists the old website address (not examined).
 
+32. **After Clerk production (rules 549, 553–555):** check the invitation email and accept link on production if Rhayana's was not already confirmed; confirm the development webhook is disabled; remove old org rows, then the backup branch; the next real Midtrans payment is still the first test of the new notification URL (item 31).
+
 **Lower**
 1. Midtrans follow-ups: persist `transaction_id`, `last_checked_at` for the reconcile cron, confirm settlement through Get Status inside the webhook.
 2. Sentry blind-spot audit across all catch blocks.
@@ -985,7 +1017,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 
 - Consider removing `kundesk-live-update-chat-fixes.md` from the Project; its Pusher ordering table is superseded (rules 502–505).
 
-- **Clerk production (next session):** decide how existing accounts and orgs should move (rule 540).
+- When a few quiet days have passed: say so, to remove the old inactive org rows (rule 554).
 - **ESLint ignore chore:** paste `eslint.config.mjs` so the two-line ignore for `playwright-report/` and `test-results/` can be written (Open Items Medium #17).
 - **Project Bible corrections** (the Bible is permanent and needs your explicit OK; rules 152 and 349 are the precedent): Section 3 (tech stack lists AWS S3 and CloudFront), Section 4 (diagram says "AWS S3 presigned URL"), Section 6 Layer 7 (S3 wording; the magic-byte check now runs in `process`), Section 11 (`AWS_*` variables and a missing `S3_ENDPOINT`), Section 8 "Dashboard Live Overview" (it still describes the old composition; it can be replaced by a short summary that points at the card maps in this file, and the Analytics page can get the same treatment). Also optional: add the three Midtrans keys to Section 7.
 - Paste `app/(dashboard)/dashboard/layout.tsx` if you want a decision on the `min-w-0` guard (Open Items Medium #14).
@@ -1064,5 +1096,9 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 - **165. Phase 20 Session 11 is CLOSED** (number provisional). No mandated first task.
 - **166. The app lives at `kundesk.kunborneo.com`; `vercel.app` redirects to it.** ✅ (rules 527, 529)
 - **167. Sender is `noreply@kunborneo.com`, no redirect override; incoming mail is forwarded per project alias.** ✅ (rules 531, 533)
-- **168. Clerk production is its own session, data plan first.** Pending. (rules 537–540)
+- **168. Clerk production is its own session, data plan first.** ✅ Done (rules 542–556).
 - **169. Phase 21 Session 1 is CLOSED.** Next: Clerk production.
+- **170. Start fresh in Clerk production; keep only Kedai Bu Sari and Warung Paco.** ✅ (rule 543)
+- **171. Local development gets its own Neon branch `dev`.** ✅ (rule 545)
+- **172. Clerk is set up on `kundesk.kunborneo.com` as a Secondary application.** ✅ (rule 546)
+- **173. Phase 21 Session 2 is CLOSED.** No mandated first task.
