@@ -1,14 +1,16 @@
 # Kundesk — Phase Handoff Document
 
 > **Document Type:** Living document. Replace entirely after each phase completes. **ONE document only: never create a supplement file again (Kevin's decision, Phase 20 Session 5).** Always read `kundesk-project-bible.md` first.
-> **Last Updated:** December 27, 2026 (Phase 21 Session 2 close).
-> **How this version was made:** the Phase 21 Session 1 handoff was copied by script, corrected in place where Session 2 changed a fact, then rules 542–556 were added. Every rule number is kept. The June supplement stays historical, and its Pusher ordering table is superseded by rules 502–505.
+> **Last Updated:** December 27, 2026 (Phase 21 Session 3 close).
+> **How this version was made:** the Phase 21 Session 2 handoff was copied by script, corrected in place where Session 3 changed a fact, then rules 557–563 were added. Every rule number is kept. The June supplement stays historical, and its Pusher ordering table is superseded by rules 502–505.
 
 ---
 
 ## Current State (read this first)
 
-- **Clerk is on PRODUCTION (Phase 21 Session 2, rules 542–556).** Warung Paco and Kedai Bu Sari were moved to new org and user IDs. The next session has no mandated first task.
+- **NEXT TASK (Phase 21 Session 3 decision): return a switched-off admin's running chats to KUN (rules 561–562).** Read those two rules first. No code exists yet.
+- **Clerk is on PRODUCTION (Phase 21 Session 2, rules 542–556).** Warung Paco and Kedai Bu Sari were moved to new org and user IDs. The development webhook is disabled (rule 557).
+- **Phase 21 Session 3:** a real Midtrans payment worked on the new notification URL (rule 558), and local cache keys are now separate from production (rule 559).
 - **The domain is live (Phase 21 Session 1, rules 526–536).** `kundesk.kunborneo.com` is the real address, `kundesk.vercel.app` redirects to it, emails send from `noreply@kunborneo.com` to real recipients, `kundesk@kunborneo.com` is forwarded to Kevin.
 
 - **Midtrans is LIVE in production with real money.** Three keys exist (rule 370): Server Key (API calls), Client Key (Snap), Signature Secret Key (verifies notifications, `MIDTRANS_SIGNATURE_KEY`, rule 372). Two real payments were made with a 98% promo on Pro (Rp 2.980); after the signature fix the second worked end to end (rules 373, 377).
@@ -703,7 +705,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 492. **The live scene.** `SceneInput` gained `staffAvailable`, `lastMessageAt` and `now`; `SceneState` gained `adminAway`, `manualQuiet` and `teamUnavailable`; `AdminPose` gained `away` (greyed, faded, dark screen, "z z" instead of a badge). Rules (`helpers/live-scene.ts`): pending → `alerted` always, with the label "Menunggu admin — tim sedang tidak tersedia" and "Tim tidak tersedia" under the desk when the team is off; manual and active → `working`; everything else → `idle`, or `away` when the team is off. "Active" means a message within `ACTIVE_CONVERSATION_MINUTES = 30` (`isConversationQuiet`: the boundary is exclusive, an unknown or invalid time is NEVER quiet); a quiet manual chat keeps its owner and shows "Percakapan manual sedang sepi" and "Percakapan sepi". An unknown team answer counts as available, so the scene never shows "away" by guess. The workspace keeps its own once-a-minute clock (`useState` plus an interval; `use-minute-now` could replace it). Why: the desk used to answer two questions at once (what the conversation is doing, and whether people are willing to take new ones); now the conversation decides alert and work, availability decides idle or away. The KUN robot is unaffected. The landing hero replica does not show the chip or the away desk (Open Items Lower #16).
 493. **"Prioritas Sekarang".** New id `staff-unavailable` (`PriorityId`, `PriorityInput.staffAvailable?`): admin-only, amber, title "Semua anggota tim nonaktif", links to /dashboard/chatbot where the switch is; only an explicit `staffAvailable === false` raises it (unknown or still loading never does); ranked after "Aktifkan KUN" and before the quota warning. `DashboardOverview` feeds it from `useOrgStaffAvailability`. Members never see it.
 494. **The KUN on/off switch does not exist; held for later.** Kevin found that Konfigurasi has no control for `chatbots.isActive`, although the flag exists and many cards read it ("KUN AKTIF", "Aktifkan KUN", the share card). Today an inactive chatbot makes the public chat page and `/api/qr/{slug}` answer 404, identical to a slug that does not exist (Bible Layer 10, rule 429), and the widget fails the same way, so a customer scanning the QR code would see "page not found". If it is built: an off page with the business contact from the profile instead of the 404 (this reveals that the org exists, a small risk because the slug is printed on the QR code), the same for the widget, and a clear owner-facing explanation. Kevin's call (Dec 22–24): "let's hold the KUN switch for later".
-495. **Parked: the customer's side when staff goes inactive.** If an admin turns off while a MANUAL chat is running and the customer keeps writing, KUN is off for that chat and the customer gets silence; a PENDING customer keeps waiting on "staff akan segera membalas" when the last person turns off. Kevin decided to leave both as they are for now. The availability data makes a safe future rule possible (Open Items #16 and #20): return the chat to KUN only when the customer writes, nobody is available, and no staff reply came in during the last few minutes. A switch-off dialog was also designed and skipped: when a person turns off while holding manual chats, offer "Kembalikan ke KUN" / "Biarkan manual" / "Batal"; when they are the last person and pending chats exist, offer "Abaikan (KUN yang jawab)" / "Tetap menunggu" / "Batal". It needs the return and dismiss logic extracted from their two route handlers (neither has a test) and a count query by `taken_over_by` (none exists); `components/ui/dialog.tsx` exists, an alert-dialog does not.
+495. **Parked: the customer's side when staff goes inactive.** If an admin turns off while a MANUAL chat is running and the customer keeps writing, KUN is off for that chat and the customer gets silence; a PENDING customer keeps waiting on "staff akan segera membalas" when the last person turns off. Kevin decided to leave both as they are for now. The availability data makes a safe future rule possible (Open Items #16 and #20): return the chat to KUN only when the customer writes, nobody is available, and no staff reply came in during the last few minutes. A switch-off dialog was also designed and skipped: when a person turns off while holding manual chats, offer "Kembalikan ke KUN" / "Biarkan manual" / "Batal"; when they are the last person and pending chats exist, offer "Abaikan (KUN yang jawab)" / "Tetap menunggu" / "Batal". It needs the return and dismiss logic extracted from their two route handlers (neither has a test) and a count query by `taken_over_by` (none exists); `components/ui/dialog.tsx` exists, an alert-dialog does not. **Session 3:** reopened, and it is the next task (rules 561–562).
 
 **Verification, inventory, close (496–499)**
 496. **Verified and not verified.** Kevin's manual checks passed per PR and he tested the main behaviours himself (a stale manual chat on Warung Paco, replying while off, the toast shown once). Not explicitly confirmed: the next-day reset in real time (the proposed check moved `availability_changed_at` back with SQL), the live `organizationMembership.deleted` delivery on production (the check was removing Rhayana from the Warung Paco team), the two-organization check with Kedai Bu Sari, the hint behaviour with the real model across phrasings, another person's switch reaching a dashboard within 30 seconds, and the toast on a touch device.
@@ -763,7 +765,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 531. **Sender.** Resend domain `kunborneo.com` verified (region Tokyo; DKIM TXT, CNAMEs `rsend` and `send`; receiving off; a `_dmarc` `p=none` record was advised, not confirmed). `DEFAULT_FROM` is `Kundesk <noreply@kunborneo.com>`. The `RESEND_TO_EMAIL` redirect is removed from code, CI, Vercel and `.env.local`. New test `lib/email/index.test.ts` (PR "feat: send emails from the owned domain"). **With `KUNDESK_EMAIL_MODE=resend`, local and preview runs email real addresses.**
 532. **Verified.** An invitation reached a real outside address in the primary inbox, `mailed-by rsend.kunborneo.com`, `signed-by kunborneo.com`, and the accept page worked. No new total test count was reported.
 533. **Incoming mail.** ImprovMX (MX and SPF TXT on `@`) forwards `kundesk@kunborneo.com`, which the code already used as `CONTACT_EMAIL`. The first test landed in spam at the forward inbox; a Gmail filter was advised (not confirmed). Replies from Gmail show Kevin's personal address. Other projects can get their own aliases (bookshop@, padel@).
-534. **Midtrans.** The production notification URL is `https://kundesk.kunborneo.com/api/webhooks/midtrans` (a browser GET answers 405, as expected). **No real notification has reached the new URL yet:** check the next real payment.
+534. **Midtrans.** The production notification URL is `https://kundesk.kunborneo.com/api/webhooks/midtrans` (a browser GET answers 405, as expected). **No real notification has reached the new URL yet:** check the next real payment. **Session 3:** proven by a real payment (rule 558).
 535. **Sandbox notification URL was NOT moved** (rules 110, 374). It points at `kundesk.vercel.app`, which now redirects, so sandbox notifications may fail until it is updated.
 536. **Clerk webhook.** The development endpoint's URL was edited (not recreated) to the new domain; an `organization.updated` delivery after renaming Warung Paco worked.
 
@@ -784,7 +786,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 544. **No code changed this session** (no PR). Last reported test run is unchanged from earlier sessions.
 
 **Environments**
-545. **Neon has `Production` (live), `dev` (local, a copy from before the move, old IDs) and `e2e-test`** (rule 301). Local `DATABASE_URL` points at `dev`. **Hand-added columns now go into three branches** (changes rule 415). `dev` and `Production` do not sync. Redis and R2 are still shared, and both use the slugs `warung-paco` / `kedai-bu-sari`: a local run can put the old org ID in the slug cache for up to 5 minutes, which the live chat page would read.
+545. **Neon has `Production` (live), `dev` (local, a copy from before the move, old IDs) and `e2e-test`** (rule 301). Local `DATABASE_URL` points at `dev`. **Hand-added columns now go into three branches** (changes rule 415). `dev` and `Production` do not sync. Redis and R2 are still shared, and both use the slugs `warung-paco` / `kedai-bu-sari`: a local run can put the old org ID in the slug cache for up to 5 minutes, which the live chat page would read. **Session 3:** cache keys are now separate for local development (rule 559); rate limiter keys are still shared.
 546. **Clerk production** is on `kundesk.kunborneo.com` (Secondary application). DNS at Hostinger: CNAMEs `clerk.kundesk`, `accounts.kundesk`, `clkmail.kundesk`, `clk._domainkey.kundesk`, `clk2._domainkey.kundesk`, and TXT `_dmarc.kundesk`. All verified.
 547. **Google sign-in** uses Kevin's own OAuth client (Google Cloud project `kundesk`), publishing status "In production", no verification submitted. Keep to name, email and profile scopes: then the 100-user cap does not apply. The consent screen may not show the app name or logo until branding is verified.
 548. **Vercel Production** has the live publishable key, secret key and webhook signing secret. Local, Preview and CI keep development values.
@@ -800,6 +802,18 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 554. **Old org rows remain in `Production`** (about 18, not moved). Their public chat pages still resolve and crons still see them. Remove them later, after checking each is empty; deleting cascades.
 555. **Keep the Neon branch `backup-before-clerk`** (auto-delete off) until the old rows are cleaned up.
 556. **Kevin's working rules (Session 2):** say exactly WHERE each action happens (his computer, the R2 bucket, Neon branch, which Clerk instance); say beforehand what he will see that looks broken but is expected; "start fresh" and "copy" must say what is kept. He was frustrated when "a `scripts` folder" did not say "in the project" and he created it in R2.
+
+---
+
+## Rules 557–563 — Phase 21, Session 3: closing the move, and the next task (NEW)
+
+557. **Confirmed by Kevin.** The development Clerk webhook is disabled. Rhayana's invitation works with Kundesk's own email template. Do not ask again.
+558. **Midtrans works on `https://kundesk.kunborneo.com/api/webhooks/midtrans`.** Real money, with the old promo `UJIBAYAR2` (98%, Pro) reopened by SQL for one use and one day; the test was set up for Warung Paco. Kevin reported that the plan changed to Pro, Vercel showed it and Midtrans received the money. A Pro plan that is not renewed drops to Free about 7 days after its due date.
+559. **Cache keys are separated (merged).** `lib/redis/index.ts`: `CACHE_ROOT` is `kundesk:dev:cache` when `NODE_ENV` is `development`, else `kundesk:cache` (production keys unchanged). New test `lib/redis/cache-keys.test.ts`. Seen in the Upstash console after one local message: all cache keys had the dev root. **Not covered:** Preview deployments use the production root; `kundesk:rl:*` keys stay shared. No new test count was reported.
+560. **Kevin's working rules (Session 3):** when he has already confirmed something, record it and never ask again; when he says it works, trust him.
+561. **Next task, Kevin's decisions.** (a) When an admin switches off, their running chat returns to KUN immediately. (b) The customer chat shows a notice that the admin is unavailable and KUN is back, like the waiting-for-a-person notice. (c) A chat follows the switch of the person handling it: Rhayana switching off must not affect Kevin's chats. This changes rules 490 and 495 and decision 152 (the switch gated only new handoffs).
+562. **Claude's proposals, NOT yet approved by Kevin, settle them before code.** (a) One confirmation only when the person holds chats ("2 chat akan kembali ke KUN. Lanjutkan?"), because an immediate return removes the ability to block new customers while finishing current chats. (b) Pending chats have no owner: return them only when the LAST available person switches off. (c) The last staff member who replied becomes the owner (`conversations.taken_over_by`); read `reply/route.ts` first, because rule 389 only shows it set at the first reply to a pending chat. (d) Reuse `ADMIN_UNAVAILABLE_REPLY` as the notice. **Also check:** rows with a null `taken_over_by`; return and dismiss logic must be extracted from their routes (rule 495; `return` has no test); every Pusher send awaited or in `after()` (rule 502); a forgotten chat whose owner stays switched on is NOT covered and would need a time limit (Open Items #16).
+563. **Session 3 closed.**
 
 ---
 
@@ -948,6 +962,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 141. An identity provider's instances do not share IDs: plan the data before changing keys.
 142. Rehearse a data move on a database branch and compare counts before and after.
 143. Name the place: a "folder" can be read as any system that has folders.
+144. Environments that share a cache but not a database need separate key names.
 
 ---
 
@@ -973,8 +988,8 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 17. **ESLint scans generated Playwright output (small chore; docs-and-chores may go straight to master).** After an e2e run `npm run lint` reports thousands of errors from `playwright-report/trace/*.js` (rule 474). Add `playwright-report/` and `test-results/` to the ignores in `eslint.config.mjs` (not seen yet; paste it). Until then `rm -rf playwright-report test-results` clears it.
 18. **Analytics small leftovers (rules 434, 457, 468):** the dashboard per-hour caption says "sejak awal" but messages are deleted after 90 days (one-line copy fix in `HourlyActivityView`); `getPeakHours` has an optional `days` parameter nothing uses; the optional `server-only` guard (install `server-only`, then `import "server-only";` at the top of `TopicsSection.tsx` and `HandoffQuestionsSection.tsx` only; not in `lib/db/queries/analytics.ts` unless no test imports it).
 19. **Product question and parked ideas (Kevin's decision, Dec 17: plan them when Kundesk "gets more serious"; written here only).** Starter gets every Analytics card and Pro's only advantage is 90 days instead of 30 (rule 454), which is thin against the Rp 70.000 price gap. Candidates: CSV export of the page's numbers (Pro); a weekly summary email (needs the Resend sender on an owned domain, rule 170); a link from a topic or handoff question to its conversations (needs a way to find conversations by message text and a conversation parameter on the Conversations page); a "KUN couldn't answer" inbox (needs a fallback marker in `/api/chat`; today nothing records an AI failure, rule 472); a handoff trend by request day and a real waiting time (`handoff_requested_at`, item 15); change chips for Free as an upsell; custom date ranges (capped at 90 days by the retention); WhatsApp (deferred).
-20. **The customer's side when staff goes inactive in a MANUAL or PENDING chat (Kevin: "for the future", Dec 24).** A manual customer gets silence once the admin is off; a pending customer waits forever when the last person turns off. Design idea in rule 495: auto-return to KUN with the canned message when the customer writes and nobody is available. It changes what customers experience, so it needs its own plan; a pending timeout is part of the same question.
-21. **The switch-off dialog** (return my manual chats to KUN, or dismiss pending ones when I am the last person on) was designed and skipped (rule 495). It needs the return and dismiss logic extracted from `app/api/conversations/[id]/return|dismiss/route.ts` into shared functions first (both routes are untested), a count query by `taken_over_by` and a dialog built on `components/ui/dialog.tsx`.
+20. **NEXT TASK: the customer's side when staff switches off in a MANUAL or PENDING chat** (rules 561–562).
+21. **The switch-off dialog:** now part of item 20 as a proposal (rule 562a), not yet approved.
 22. **The KUN on/off switch and an off page** (rule 494): Konfigurasi has no control for `chatbots.isActive`; an inactive chatbot makes the chat page, the QR route and the widget answer 404. Decide the off page (business contact vs the slug-enumeration protection) before building.
 23. **Availability small items (rules 489–491, 497):** staff are never told that a customer asked for an admin while everyone was off (a PostHog event or a counter); people who are off still hear the handoff sound and see the bell (`pusher-provider.tsx`, `use-pusher-channel.ts` not read); another person's switch change takes up to 30s; a failed staff send removes the bubble and shows a generic toast; the unused `(org_id, is_available)` index; the reset moment is local midnight (a fixed morning hour is one number); members who never opened the dashboard have no row.
 24. **Not verified in production (Session 9, rule 496):** the next-day reset in real time, the live `organizationMembership.deleted` delivery, the two-organization check, the hint with the real model across phrasings, another person's switch reaching a dashboard within 30 seconds, the toast on touch devices.
@@ -987,9 +1002,9 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 
 30. **Invitation leftovers (Session 11, rule 524):** confirm the accept flow and `email.created` setup again on the production Clerk instance; revoke leftover test invitations (one was sent to the Kedai Bu Sari owner while testing); no component test for the accept page.
 
-31. **Phase 21 checks:** first real Midtrans notification on the new URL (rule 534); move the sandbox notification URL (rule 535); confirm auto-renew, DMARC record and Gmail filter (rules 526, 531, 533); check whether the Midtrans account profile still lists the old website address (not examined).
+31. **Phase 21 checks:** the new production notification URL is proven (rule 558). Still open: move the sandbox notification URL (rule 535); confirm auto-renew, DMARC record and Gmail filter (rules 526, 531, 533); check whether the Midtrans account profile still lists the old website address (not examined).
 
-32. **After Clerk production (rules 549, 553–555):** check the invitation email and accept link on production if Rhayana's was not already confirmed; confirm the development webhook is disabled; remove old org rows, then the backup branch; the next real Midtrans payment is still the first test of the new notification URL (item 31).
+32. **After Clerk production (rules 553–555):** remove old org rows after a few quiet days (check each is empty first), then the backup branch.
 
 **Lower**
 1. Midtrans follow-ups: persist `transaction_id`, `last_checked_at` for the reconcile cron, confirm settlement through Get Status inside the webhook.
@@ -1014,6 +1029,8 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 ---
 
 ## Awaiting Kevin
+
+- Approve or change the proposals in rule 562 at the start of the next chat.
 
 - Consider removing `kundesk-live-update-chat-fixes.md` from the Project; its Pusher ordering table is superseded (rules 502–505).
 
@@ -1102,3 +1119,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 - **171. Local development gets its own Neon branch `dev`.** ✅ (rule 545)
 - **172. Clerk is set up on `kundesk.kunborneo.com` as a Secondary application.** ✅ (rule 546)
 - **173. Phase 21 Session 2 is CLOSED.** No mandated first task.
+- **174. Local development cache keys are separate from production.** ✅ (rule 559)
+- **175. A switched-off admin's running chat returns to KUN immediately, with a customer notice, per person.** Decided, not built. (rule 561)
+- **176. Confirmation step, pending-chat rule and last-replier ownership.** Pending. (rule 562)
+- **177. Phase 21 Session 3 is CLOSED.** Next: item 20.
