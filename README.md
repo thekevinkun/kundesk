@@ -53,15 +53,27 @@ This validates the product-market fit signal: Indonesian SMEs recognize the prob
 
 > Landing Page - Hero
 
-<img width="1920" height="1504" alt="homepage" src="https://github.com/user-attachments/assets/c6e36b3f-4ebc-4912-ac87-cb3af5950d5d" /><br />
+<img width="1920" height="1504" alt="5  hero" src="https://github.com/user-attachments/assets/1ec3a809-4cf2-4143-a53c-00aefc964bf5" /><br />
 
 > Dashboard Overview
 
-<img width="1920" height="1841" alt="dashboard" src="https://github.com/user-attachments/assets/98f04e19-357e-4b2e-ab5c-e1a1004f85f9" /><br />
+<img width="1920" height="1993" alt="1  new dashboard overview" src="https://github.com/user-attachments/assets/71f6b7cd-572b-4c31-82ee-37239c95f490" /><br />
 
-> Chat Interface
+> Business Info Form
 
-<img width="1920" height="1098" alt="chat-2" src="https://github.com/user-attachments/assets/36b32a89-83a2-499f-901b-752b3cc41cd7" /><br />
+<img width="1908" height="1051" alt="2  info bisnis" src="https://github.com/user-attachments/assets/c72eeb52-3c3d-4882-8e0a-5751d94070ae" /><br />
+
+> Customer Chat Interface — Talk With KUN
+
+<img width="1920" height="988" alt="3  talk-with-kun" src="https://github.com/user-attachments/assets/1c0fe276-9b9e-4f3c-a71f-62440f09e50c" /><br />
+
+> Handoff Conversation — Human Mode
+
+<img width="1919" height="989" alt="conversation-staff-3" src="https://github.com/user-attachments/assets/556233ab-aee4-4147-b732-398dbf042119" /><br />
+
+> Analytics
+
+<img width="1920" height="2588" alt="4  analytics" src="https://github.com/user-attachments/assets/2f399307-be45-44a7-8c68-394489ac7933" /><br />
 
 ---
 
