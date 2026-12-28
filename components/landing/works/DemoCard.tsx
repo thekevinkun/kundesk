@@ -57,7 +57,7 @@ const DemoCard = () => {
       >
         <video
           ref={videoRef}
-          src="/videos/kundesk_how_to_use.mp4"
+          src="/videos/kundesk_how_to_use_new_version.mp4"
           className="block w-full"
           autoPlay
           muted
