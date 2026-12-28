@@ -150,7 +150,7 @@ const ConversationDialog = ({
           offReminderShown.current = true;
           toast("Kamu sedang nonaktif", {
             description:
-              "Percakapan yang sedang berjalan tetap terkirim. Hanya pelanggan baru yang tidak diteruskan ke kamu.",
+              "Balasanmu tetap terkirim, dan chat ini tetap manual sampai kamu kembalikan ke KUN.",
             action: { label: "Aktifkan", onClick: () => setAvailable(true) },
           });
         }

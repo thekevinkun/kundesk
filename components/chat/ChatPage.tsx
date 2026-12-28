@@ -12,6 +12,7 @@ import {
   QuotaExceededState,
   GenericErrorBanner,
   PendingHandoffState,
+  AdminUnavailableState,
 } from "@/components/chat";
 import type { ChatbotConfig, HandoffStatus, MessageRole } from "@/types/chat";
 
@@ -64,6 +65,7 @@ const ChatPage = ({ config, orgSlug, orgName, orgId }: ChatPageProps) => {
 
   const [input, setInput] = useState("");
   const [hasGreeted, setHasGreeted] = useState(false);
+  const [isAdminAway, setIsAdminAway] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -72,6 +74,7 @@ const ChatPage = ({ config, orgSlug, orgName, orgId }: ChatPageProps) => {
     // In human mode — allow sending even during streaming (silent SSE, completes instantly)
     if (!trimmed || (!isHumanMode && isStreaming)) return;
     setInput("");
+    setIsAdminAway(false);
     await sendMessage(trimmed);
   };
 
@@ -111,7 +114,7 @@ const ChatPage = ({ config, orgSlug, orgName, orgId }: ChatPageProps) => {
   // Auto-scroll to bottom on new messages
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, isAdminAway]);
 
   // ── Pusher subscription — listens for staff replies during handoff ──
   // Only subscribes when we have orgId and Pusher credentials
@@ -171,8 +174,9 @@ const ChatPage = ({ config, orgSlug, orgName, orgId }: ChatPageProps) => {
 
       // Staff returned control to AI — update ChatInput immediately
       // Without this, handoffStatus stays "human" in chat-store forever
-      channel.bind("conversation:return", () => {
+      channel.bind("conversation:return", (payload: { reason?: string }) => {
         setHandoffStatus("ai");
+        setIsAdminAway(payload.reason === "admin_unavailable");
       });
 
       // Staff took over — update footer hint immediately without waiting for first reply
@@ -277,6 +281,10 @@ const ChatPage = ({ config, orgSlug, orgName, orgId }: ChatPageProps) => {
 
         {handoffStatus === "pending_handoff" && (
           <PendingHandoffState accentColor={config.accentColor} />
+        )}
+
+        {isAdminAway && handoffStatus === "ai" && (
+          <AdminUnavailableState accentColor={config.accentColor} />
         )}
 
         <div ref={messagesEndRef} aria-hidden="true" />

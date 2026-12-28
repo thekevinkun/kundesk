@@ -107,3 +107,28 @@ export const PendingHandoffState = ({ accentColor }: PendingHandoffProps) => {
     </div>
   );
 };
+
+// Shown when staff switched off mid-chat and KUN took over again
+export const AdminUnavailableState = ({ accentColor }: PendingHandoffProps) => {
+  return (
+    <div
+      className="flex flex-col items-center text-center px-6 py-6 mb-4"
+      role="status"
+      aria-live="polite"
+    >
+      <div
+        className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl mb-3"
+        style={{ background: `${accentColor}18` }}
+        aria-hidden="true"
+      >
+        💤
+      </div>
+      <p className="text-gray-800 font-semibold text-sm mb-1">
+        Admin sedang tidak tersedia
+      </p>
+      <p className="text-gray-500 text-xs leading-relaxed max-w-[240px]">
+        KUN kembali membantu kamu. Silakan lanjutkan pertanyaanmu.
+      </p>
+    </div>
+  );
+};

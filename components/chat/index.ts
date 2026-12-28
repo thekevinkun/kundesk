@@ -6,3 +6,4 @@ export { default as TypingIndicator } from "./TypingIndicator";
 export { QuotaExceededState } from "./ChatErrorState";
 export { GenericErrorBanner } from "./ChatErrorState";
 export { PendingHandoffState } from "./ChatErrorState";
+export { AdminUnavailableState } from "./ChatErrorState";

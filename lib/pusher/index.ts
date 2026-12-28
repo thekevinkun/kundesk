@@ -114,6 +114,7 @@ export interface ConversationTakeoverPayload {
 // Fired when staff returns control back to the AI
 export interface ConversationReturnPayload {
   conversationId: number;
+  reason?: "admin_unavailable";
 }
 
 // Fired when a new message arrives in any conversation (user, assistant, or human_agent)

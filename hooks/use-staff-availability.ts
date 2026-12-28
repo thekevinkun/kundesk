@@ -45,6 +45,11 @@ export function useStaffAvailability() {
     mutationFn: async (next) => {
       const result = await setMyStaffAvailabilityAction(next);
       if (!result.ok) throw new Error(result.error);
+      if (result.releaseIncomplete) {
+        toast.error("Sebagian chat belum kembali ke KUN", {
+          description: "Aktifkan lalu nonaktifkan lagi untuk mencoba ulang.",
+        });
+      }
       return result.isAvailable;
     },
     // Optimistic: the switch flips at once and is put back if the save fails

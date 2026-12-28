@@ -11,6 +11,8 @@ const m = vi.hoisted(() => ({
   setStaffAvailability: vi.fn(),
   isAnyStaffAvailable: vi.fn(),
   captureException: vi.fn(),
+  findChats: vi.fn(),
+  releaseChats: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({ requireOrg: m.requireOrg }));
@@ -21,6 +23,10 @@ vi.mock("@/lib/db/queries/staff", () => ({
   isAnyStaffAvailable: m.isAnyStaffAvailable,
 }));
 vi.mock("@sentry/nextjs", () => ({ captureException: m.captureException }));
+vi.mock("@/lib/conversations/release-on-switch-off", () => ({
+  findChatsToRelease: m.findChats,
+  releaseChatsOnSwitchOff: m.releaseChats,
+}));
 
 import {
   getMyStaffAvailabilityAction,
@@ -39,6 +45,7 @@ describe("staff availability actions", () => {
     m.getStaffAvailability.mockResolvedValue(true);
     m.setStaffAvailability.mockResolvedValue(undefined);
     m.isAnyStaffAvailable.mockResolvedValue(true);
+    m.releaseChats.mockResolvedValue({ failed: 0 });
   });
 
   describe("getMyStaffAvailabilityAction", () => {
@@ -213,5 +220,32 @@ describe("getOrgStaffAvailabilityAction", () => {
 
     expect(result.ok).toBe(false);
     expect(m.isAnyStaffAvailable).not.toHaveBeenCalled();
+  });
+});
+
+describe("returning chats on switch-off", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    m.requireOrg.mockResolvedValue({ orgId: "org_a", userId: "user_1" });
+    m.releaseChats.mockResolvedValue({ failed: 0 });
+  });
+
+  it("returns chats only when switching off", async () => {
+    await setMyStaffAvailabilityAction(true);
+    expect(m.releaseChats).not.toHaveBeenCalled();
+
+    await setMyStaffAvailabilityAction(false);
+    expect(m.releaseChats).toHaveBeenCalledWith("org_a", "user_1");
+  });
+
+  it("keeps the switch off and says so when a chat could not be returned", async () => {
+    m.releaseChats.mockResolvedValue({ failed: 1 });
+
+    expect(await setMyStaffAvailabilityAction(false)).toEqual({
+      ok: true,
+      isAvailable: false,
+      releaseIncomplete: true,
+    });
   });
 });

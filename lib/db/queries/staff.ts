@@ -80,3 +80,23 @@ export async function isAnyStaffAvailable(orgId: string): Promise<boolean> {
 
   return isOrgStaffAvailable(rows, new Date());
 }
+
+// Is anyone OTHER than this person able to take a chat right now?
+export async function isAnyOtherStaffAvailable(
+  orgId: string,
+  userId: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({
+      userId: staffProfiles.userId,
+      isAvailable: staffProfiles.isAvailable,
+      availabilityChangedAt: staffProfiles.availabilityChangedAt,
+      timeZone: orgs.timezone,
+    })
+    .from(staffProfiles)
+    .innerJoin(orgs, eq(orgs.id, staffProfiles.orgId))
+    .where(eq(staffProfiles.orgId, orgId));
+
+  const now = new Date();
+  return rows.some((row) => row.userId !== userId && isAvailableNow(row, now));
+}

@@ -1,8 +1,19 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { useStaffAvailability } from "@/hooks/use-staff-availability";
+import { countChatsToReleaseAction } from "@/lib/actions/staff";
 
 interface StaffAvailabilitySwitchProps {
   // chip = compact pill under the live scene; row = roomier layout for a settings card
@@ -20,6 +31,28 @@ const StaffAvailabilitySwitch = ({
   const switchId = useId();
   const { isAvailable, isError, isSaving, setAvailable, retry } =
     useStaffAvailability();
+  const [isChecking, setIsChecking] = useState(false);
+  // null = no confirmation open
+  const [chatCount, setChatCount] = useState<number | null>(null);
+
+  // Switching off asks first, but only when chats would actually go back to KUN
+  const handleChange = async (next: boolean) => {
+    if (next) {
+      setAvailable(true);
+      return;
+    }
+    setIsChecking(true);
+    try {
+      const result = await countChatsToReleaseAction();
+      if (!result.ok) throw new Error(result.error);
+      if (result.count > 0) setChatCount(result.count);
+      else setAvailable(false);
+    } catch {
+      toast.error("Gagal memeriksa percakapan aktif. Coba lagi.");
+    } finally {
+      setIsChecking(false);
+    }
+  };
 
   // First read not finished: a placeholder with the final height, or a retry if it failed
   if (isAvailable === undefined) {
@@ -44,8 +77,8 @@ const StaffAvailabilitySwitch = ({
     <Switch
       id={switchId}
       checked={isAvailable}
-      onCheckedChange={setAvailable}
-      disabled={isSaving}
+      onCheckedChange={(next) => void handleChange(next)}
+      disabled={isSaving || isChecking}
       aria-label="Siap menerima handoff pelanggan"
       className={SWITCH_CLASS}
     />
@@ -56,6 +89,44 @@ const StaffAvailabilitySwitch = ({
     <span role="status" className="sr-only">
       {label}
     </span>
+  );
+
+  const confirmation = (
+    <Dialog
+      open={chatCount !== null}
+      onOpenChange={(open) => {
+        if (!open) setChatCount(null);
+      }}
+    >
+      <DialogContent showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>{chatCount} chat akan kembali ke KUN</DialogTitle>
+          <DialogDescription className="text-(--color-text-500)">
+            Pelanggan akan diberi tahu bahwa admin sedang tidak tersedia.
+            Lanjutkan?
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            onClick={() => setChatCount(null)}
+            className="shrink-0 text-red-600 border border-red-200 
+              hover:bg-red-600 hover:text-white hover:border-red-600 transition-all
+              dark:text-red-400 dark:border-red-900 dark:hover:bg-red-600 dark:hover:text-white"
+          >
+            Batal
+          </Button>
+          <Button
+            onClick={() => {
+              setChatCount(null);
+              setAvailable(false);
+            }}
+            className="btn-brand"
+          >
+            Ya, nonaktifkan
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 
   if (variant === "row") {
@@ -71,11 +142,12 @@ const StaffAvailabilitySwitch = ({
           <p className="mt-0.5 text-[12px] text-(--color-text-500)">
             {isAvailable
               ? "Pelanggan yang meminta admin akan diteruskan ke tim."
-              : "Kamu tidak menerima handoff. Jika semua anggota tim nonaktif, KUN memberi tahu pelanggan bahwa admin sedang tidak tersedia."}
+              : "Kamu tidak menerima handoff. Chat manual yang kamu pegang kembali ke KUN."}
           </p>
         </div>
         {control}
         {announcement}
+        {confirmation}
       </div>
     );
   }
@@ -91,6 +163,7 @@ const StaffAvailabilitySwitch = ({
       </label>
       {control}
       {announcement}
+      {confirmation}
     </div>
   );
 };
