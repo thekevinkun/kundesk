@@ -8,7 +8,11 @@ const mocks = vi.hoisted(() => ({
   triggerConversationMessage: vi.fn(),
   triggerOrgEvent: vi.fn(),
   state: {
-    rows: [] as Array<{ handoffStatus: string; channelToken: string }>,
+    rows: [] as Array<{
+      handoffStatus: string;
+      channelToken: string;
+      takenOverBy?: string | null;
+    }>,
     setCalls: [] as unknown[],
     insertCalls: [] as unknown[],
   },
@@ -174,14 +178,37 @@ describe("POST /api/conversations/[id]/reply", () => {
     );
   });
 
-  it("does not overwrite the taker when the conversation is already human", async () => {
-    mocks.state.rows = [{ handoffStatus: "human", channelToken: "tok_1" }];
+  it.each(["user_other", null])(
+    "moves ownership to the replier when the owner was %s",
+    async (owner) => {
+      mocks.state.rows = [
+        { handoffStatus: "human", channelToken: "tok_1", takenOverBy: owner },
+      ];
 
-    const response = await call("5", { content: "Halo lagi" });
+      const response = await call("5", { content: "Halo lagi" });
 
-    expect(response.status).toBe(200);
+      expect(response.status).toBe(200);
+      expect(mocks.state.setCalls[0]).toMatchObject({
+        takenOverBy: "user_staff",
+        takenOverAt: expect.any(Date),
+      });
+      // The status did not change, so there is no takeover to announce
+      expect(mocks.triggerOrgEvent).not.toHaveBeenCalled();
+    },
+  );
+
+  it("leaves the chat untouched when the owner replies again", async () => {
+    mocks.state.rows = [
+      {
+        handoffStatus: "human",
+        channelToken: "tok_1",
+        takenOverBy: "user_staff",
+      },
+    ];
+
+    await call("5", { content: "Halo lagi" });
+
     expect(mocks.state.setCalls).toHaveLength(0);
-    expect(mocks.triggerOrgEvent).not.toHaveBeenCalled();
     expect(mocks.state.insertCalls).toHaveLength(1);
   });
 

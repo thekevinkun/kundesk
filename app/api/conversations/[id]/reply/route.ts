@@ -76,6 +76,7 @@ export async function POST(
       .select({
         handoffStatus: conversations.handoffStatus,
         channelToken: conversations.channelToken,
+        takenOverBy: conversations.takenOverBy,
       })
       .from(conversations)
       .where(
@@ -116,16 +117,17 @@ export async function POST(
     // Side effect: takenOverAt timestamp is set — used in analytics to measure
     // "time to first staff response" and also used to display "Staff replied X minutes ago".
     //
-    // Why check the previous state? If the conversation is already "human" (staff
-    // already took over via explicit takeover button), we don't update takenOverAt again.
-    // Only the FIRST staff action (implicit or explicit takeover) gets timestamped.
-    if (convo.handoffStatus === "pending_handoff") {
+    // The last staff member who replies owns the chat: switching off returns only your own chats.
+    // takenOverAt moves with the owner, so it always says when THIS person took it.
+    if (
+      convo.handoffStatus === "pending_handoff" ||
+      convo.takenOverBy !== userId
+    ) {
       await tx
         .update(conversations)
         .set({
           handoffStatus: "human",
-          takenOverAt: new Date(), // ← only set on first staff action
-          // Same as the explicit takeover route — without this the dashboard cannot say who is handling the chat
+          takenOverAt: new Date(),
           takenOverBy: userId,
         })
         .where(
