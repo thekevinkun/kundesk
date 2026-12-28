@@ -13,6 +13,7 @@ import {
   processedWebhooks,
   staffProfiles,
 } from "@/lib/db/schema";
+import { releaseChatsOfRemovedMember } from "@/lib/conversations/release-on-switch-off";
 import { getMembershipIds } from "@/helpers/clerk-membership";
 
 // Clerk webhook event types we care about — typed, not free text
@@ -78,6 +79,26 @@ export async function POST(req: Request) {
 
   // Emails have their own flow: send first, record after
   if (type === "email.created") return handleEmailCreated(svixId, data);
+
+  // A removed member's chats go back to KUN BEFORE the event is claimed, so a failure is retried
+  if (type === "organizationMembership.deleted") {
+    const ids = getMembershipIds(data);
+    if (ids) {
+      try {
+        const { failed } = await releaseChatsOfRemovedMember(
+          ids.orgId,
+          ids.userId,
+        );
+        if (failed > 0) {
+          return new Response("Internal error", { status: 500 });
+        }
+      } catch (err) {
+        console.error("[clerk-webhook] Failed to return chats:", err);
+        Sentry.captureException(err, { tags: { area: "release-chats" } });
+        return new Response("Internal error", { status: 500 });
+      }
+    }
+  }
 
   // ── 3. Handle event + claim atomically in one transaction ──
   // Both the processedWebhooks insert and org mutation must succeed together

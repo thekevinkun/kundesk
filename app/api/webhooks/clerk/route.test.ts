@@ -63,7 +63,14 @@ vi.mock("@/lib/clerk/invitation-email", () => ({
   handleEmailCreated: mockHandleEmail,
 }));
 // NEW: Sentry is a spy, never the real client (rule 267)
-vi.mock("@sentry/nextjs", () => ({ captureMessage: mockCaptureMessage }));
+const mockReleaseChats = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/conversations/release-on-switch-off", () => ({
+  releaseChatsOfRemovedMember: mockReleaseChats,
+}));
+vi.mock("@sentry/nextjs", () => ({
+  captureMessage: mockCaptureMessage,
+  captureException: vi.fn(),
+}));
 // NEW: drizzle operators become plain data so the delete's WHERE can be asserted (rule 273);
 // everything else (sql, the schema helpers) stays real
 vi.mock("drizzle-orm", async (importOriginal) => {
@@ -236,6 +243,7 @@ describe("POST /api/webhooks/clerk", () => {
     orgUpsert.mockResolvedValue(undefined);
     chatbotInsert.mockResolvedValue(undefined);
     deleteResult.mockResolvedValue(undefined);
+    mockReleaseChats.mockResolvedValue({ failed: 0 });
     mockDb.transaction.mockImplementation(
       async (cb: (tx: unknown) => Promise<unknown>) => cb(makeTx()),
     );
@@ -519,6 +527,28 @@ describe("POST /api/webhooks/clerk", () => {
         "clerk webhook: unreadable membership payload",
         expect.objectContaining({ level: "error" }),
       );
+    });
+
+    it("returns the removed member's chats before claiming the event", async () => {
+      await send();
+      expect(mockReleaseChats).toHaveBeenCalledWith(
+        MEMBER_ORG_ID,
+        MEMBER_USER_ID,
+      );
+      const releaseOrder = mockReleaseChats.mock
+        .invocationCallOrder[0] as number;
+      const claimOrder = claimValues.mock.invocationCallOrder[0] as number;
+      expect(releaseOrder).toBeLessThan(claimOrder);
+    });
+
+    it("answers 500 and claims nothing when a chat cannot be returned", async () => {
+      mockReleaseChats.mockResolvedValueOnce({ failed: 1 });
+      expect((await send()).status).toBe(500);
+
+      mockReleaseChats.mockRejectedValueOnce(new Error("neon timeout"));
+      expect((await send()).status).toBe(500);
+
+      expect(claimValues).not.toHaveBeenCalled();
     });
 
     it("answers 500 when the delete fails, so Clerk retries (the claim rolls back with it)", async () => {

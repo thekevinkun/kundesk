@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   findChatsToRelease,
   releaseChatsOnSwitchOff,
+  releaseChatsOfRemovedMember,
 } from "./release-on-switch-off";
-
 const m = vi.hoisted(() => ({
   others: vi.fn(),
   release: vi.fn(),
@@ -101,6 +101,18 @@ describe("release on switch-off", () => {
       from: "pending_handoff",
     });
     expect(m.release.mock.calls[1]?.[0]).not.toHaveProperty("owner");
+  });
+
+  it("returns only a removed member's own chats", async () => {
+    m.rows = [manual];
+
+    await releaseChatsOfRemovedMember("org_a", "user_1");
+
+    expect(m.others).not.toHaveBeenCalled();
+    expect(JSON.stringify(m.where.mock.calls[0]?.[0])).not.toContain(
+      "pending_handoff",
+    );
+    expect(m.release).toHaveBeenCalledTimes(1);
   });
 
   it("carries on after one chat fails", async () => {
