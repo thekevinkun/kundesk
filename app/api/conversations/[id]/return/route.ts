@@ -1,17 +1,12 @@
-// Returns conversation control back to AI — clears takenOverBy and takenOverAt
-// Fires conversation:return Pusher event so dashboard badge goes back to green
+// Returns a conversation from staff back to KUN
 // Only valid when handoffStatus is "human"
 
 import { type NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { requireOrg } from "@/lib/auth";
-import { conversations, messages } from "@/lib/db/schema";
-import { createNotification } from "@/lib/db/queries/dashboard";
-import {
-  triggerConversationReturn,
-  triggerConversationMessage,
-} from "@/lib/pusher";
+import { conversations } from "@/lib/db/schema";
+import { releaseConversationToAi } from "@/lib/conversations/release-to-ai";
 import type { ApiResponse } from "@/types/api";
 
 interface RouteParams {
@@ -41,7 +36,7 @@ export async function POST(
       id: conversations.id,
       handoffStatus: conversations.handoffStatus,
       sessionId: conversations.sessionId,
-      channelToken: conversations.channelToken, // ← needed to notify customer widget
+      channelToken: conversations.channelToken,
     })
     .from(conversations)
     .where(
@@ -59,9 +54,8 @@ export async function POST(
     );
   }
 
-  // Can only return to AI if currently in human mode
-  if (conversation.handoffStatus !== "human") {
-    return NextResponse.json<ApiResponse>(
+  const notHuman = () =>
+    NextResponse.json<ApiResponse>(
       {
         ok: false,
         error: "Conversation is not in human handoff mode",
@@ -69,79 +63,24 @@ export async function POST(
       },
       { status: 409 },
     );
-  }
 
-  // Canned message — tells customer KUN is back
-  // Inserted as assistant so it renders as KUN bubble
-  const cannedMessage =
-    "Halo, Kak! KUN kembali menangani percakapan ini ya. Silahkan lanjutkan pesan kakak! 😊";
+  if (conversation.handoffStatus !== "human") return notHuman();
 
-  // Atomic: transition back to AI + insert canned message in one transaction
-  const updated = await db.transaction(async (tx) => {
-    const [result] = await tx
-      .update(conversations)
-      .set({
-        handoffStatus: "ai",
-        takenOverAt: null,
-        takenOverBy: null,
-      })
-      .where(
-        and(
-          eq(conversations.id, conversationId),
-          eq(conversations.orgId, orgId),
-          eq(conversations.handoffStatus, "human"),
-        ),
-      )
-      .returning({ id: conversations.id });
-
-    if (!result) return false;
-
-    // Insert canned message as assistant — KUN identity preserved in DB
-    await tx.insert(messages).values({
-      orgId,
-      conversationId,
-      role: "assistant",
-      content: cannedMessage,
-    });
-
-    return true;
+  const released = await releaseConversationToAi({
+    orgId,
+    conversation,
+    from: "human",
+    message:
+      "Halo, Kak! KUN kembali menangani percakapan ini ya. Silahkan lanjutkan pesan kakak! 😊",
+    notification: {
+      title: "KUN kembali menangani percakapan",
+      body: "KUN melanjutkan percakapan",
+    },
+    messageSend: "await",
   });
 
-  if (!updated) {
-    return NextResponse.json<ApiResponse>(
-      {
-        ok: false,
-        error: "Conversation is not in human handoff mode",
-        status: 409,
-      },
-      { status: 409 },
-    );
-  }
-
-  // Send canned message to customer widget — appears as KUN bubble in chat
-  // role: "assistant" so ChatPage renders it with KUN avatar
-  await triggerConversationMessage(orgId, conversation.channelToken, {
-    conversationId,
-    role: "assistant",
-    content: cannedMessage,
-    handoffStatus: "ai",
-  }).catch(console.error);
-
-  // Notify dashboard + customer widget — conversation badge goes back to green
-  await triggerConversationReturn(
-    orgId,
-    { conversationId },
-    conversation.channelToken,
-  ).catch(console.error);
-
-  // Notify owner — AI has resumed handling
-  await createNotification(
-    orgId,
-    "conversation_return",
-    "KUN kembali menangani percakapan",
-    `${conversation.sessionId.slice(0, 8)}|KUN melanjutkan percakapan`,
-    conversationId,
-  ).catch(console.error);
+  // Another request changed the status between the read and the update
+  if (!released) return notHuman();
 
   return NextResponse.json<ApiResponse<{ conversationId: number }>>({
     ok: true,

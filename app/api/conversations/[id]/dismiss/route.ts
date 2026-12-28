@@ -1,17 +1,12 @@
 // Dismisses a pending_handoff request — staff declines to take over
-// Returns conversation to AI mode and sends a canned apology message to customer
-// Fires conversation:return on both dashboard and customer widget channels
+// KUN takes the chat back and tells the customer no admin can answer
 
-import { type NextRequest, NextResponse, after } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { requireOrg } from "@/lib/auth";
-import { conversations, messages } from "@/lib/db/schema";
-import {
-  triggerConversationReturn,
-  triggerConversationMessage,
-} from "@/lib/pusher";
-import { createNotification } from "@/lib/db/queries/dashboard";
+import { conversations } from "@/lib/db/schema";
+import { releaseConversationToAi } from "@/lib/conversations/release-to-ai";
 import { ADMIN_UNAVAILABLE_REPLY } from "@/lib/constants/handoff-messages";
 import type { ApiResponse } from "@/types/api";
 
@@ -60,7 +55,6 @@ export async function POST(
     );
   }
 
-  // Only valid to dismiss when actually pending — not ai or human
   if (conversation.handoffStatus !== "pending_handoff") {
     return NextResponse.json<ApiResponse>(
       { ok: false, error: "Conversation is not pending handoff", status: 409 },
@@ -68,41 +62,19 @@ export async function POST(
     );
   }
 
-  // Canned message — inserted as assistant so KUN identity is preserved
-  // Customer sees this as a KUN bubble, not a staff message
-  const cannedMessage = ADMIN_UNAVAILABLE_REPLY;
-
-  // Atomic: return to AI + insert canned message in one transaction
-  const dismissed = await db.transaction(async (tx) => {
-    const [updated] = await tx
-      .update(conversations)
-      .set({
-        handoffStatus: "ai",
-        takenOverAt: null,
-        takenOverBy: null,
-      })
-      .where(
-        and(
-          eq(conversations.id, conversationId),
-          eq(conversations.orgId, orgId),
-          eq(conversations.handoffStatus, "pending_handoff"),
-        ),
-      )
-      .returning({ id: conversations.id });
-
-    if (!updated) return false;
-
-    await tx.insert(messages).values({
-      orgId,
-      conversationId,
-      role: "assistant",
-      content: cannedMessage,
-    });
-
-    return true;
+  const released = await releaseConversationToAi({
+    orgId,
+    conversation,
+    from: "pending_handoff",
+    message: ADMIN_UNAVAILABLE_REPLY,
+    notification: {
+      title: "Permintaan staff diabaikan",
+      body: "KUN kembali menangani percakapan",
+    },
+    messageSend: "after",
   });
 
-  if (!dismissed) {
+  if (!released) {
     return NextResponse.json<ApiResponse>(
       {
         ok: false,
@@ -112,34 +84,6 @@ export async function POST(
       { status: 409 },
     );
   }
-
-  // Send canned message to customer widget via Pusher
-  // role: "assistant" so ChatPage renders it with KUN avatar
-  after(
-    triggerConversationMessage(orgId, conversation.channelToken, {
-      conversationId,
-      role: "assistant",
-      content: cannedMessage,
-      handoffStatus: "ai",
-    }).catch(console.error),
-  );
-
-  // Fire conversation:return on both channels — PendingHandoffState disappears,
-  // ChatInput unlocks, customer can talk to KUN again
-  await triggerConversationReturn(
-    orgId,
-    { conversationId },
-    conversation.channelToken,
-  ).catch(console.error);
-
-  // Notify dashboard — staff dismissed the request
-  await createNotification(
-    orgId,
-    "conversation_return",
-    "Permintaan staff diabaikan",
-    `${conversation.sessionId.slice(0, 8)}|KUN kembali menangani percakapan`,
-    conversationId,
-  ).catch(console.error);
 
   return NextResponse.json<ApiResponse<{ conversationId: number }>>({
     ok: true,
