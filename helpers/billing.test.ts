@@ -51,8 +51,8 @@ describe("PLAN_LIMITS", () => {
   });
 
   describe("pro plan", () => {
-    it("allows 10000 messages per month", () => {
-      expect(PLAN_LIMITS.pro.messagesPerMonth).toBe(10000);
+    it("allows 5000 messages per month", () => {
+      expect(PLAN_LIMITS.pro.messagesPerMonth).toBe(5000);
     });
 
     it("allows unlimited documents", () => {

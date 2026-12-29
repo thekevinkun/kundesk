@@ -51,7 +51,7 @@ export const PLAN_CONFIG: Record<PlanName, PlanUIConfig> = {
     color: "bg-(--color-brand-light)",
     icon: "🚀",
     features: [
-      "10.000 pesan / bulan",
+      "5.000 pesan / bulan",
       "Dokumen unlimited",
       "1.000 entri Isi Manual",
       "Impor daftar harga dari teks & foto",

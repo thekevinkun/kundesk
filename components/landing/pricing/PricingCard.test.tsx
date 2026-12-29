@@ -352,7 +352,18 @@ describe("PricingCard", () => {
       expect(screen.getByText("selamanya gratis")).toBeInTheDocument();
     });
 
-    it("shows 'per bulan' for paid plans", () => {
+    it("shows 'per bulan' for paid plans at the regular price", () => {
+      render(
+        <PricingCard
+          plan="starter"
+          currentPlan={null}
+          hasUsedFirstPurchase={true}
+        />,
+      );
+      expect(screen.getByText("per bulan")).toBeInTheDocument();
+    });
+
+    it("says the first-time price is for the first month only", () => {
       render(
         <PricingCard
           plan="starter"
@@ -360,7 +371,7 @@ describe("PricingCard", () => {
           hasUsedFirstPurchase={false}
         />,
       );
-      expect(screen.getByText("per bulan")).toBeInTheDocument();
+      expect(screen.getByText(/bulan pertama, lalu/)).toBeInTheDocument();
     });
 
     it("shows a feature from the free plan features list", () => {

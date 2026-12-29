@@ -142,16 +142,22 @@ const PlanCard = ({
         </div>
         {regularPrice > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-(--color-text-400)">per bulan</span>
+            <span className="text-xs text-(--color-text-400)">
+              {hasPromo
+                ? `pembayaran ini, lalu ${formatRupiah(regularPrice)}/bulan`
+                : isFirstTimeEligible
+                  ? `bulan pertama, lalu ${formatRupiah(regularPrice)}/bulan`
+                  : "per bulan"}
+            </span>
             {/* Promo applied indicator — shown when a code is entered */}
             {hasPromo && (
-                <span className="badge-base badge-success text-[10px] max-w-full">
+              <span className="badge-base badge-success text-[10px] max-w-full">
                 🎟 Diskon {promoPercent}% dengan kode promo
               </span>
             )}
             {/* First-time discount badge */}
             {!hasPromo && isFirstTimeEligible && (
-                <span className="badge-base badge-success text-[10px] max-w-full">
+              <span className="badge-base badge-success text-[10px] max-w-full">
                 🎉 Harga perdana
               </span>
             )}

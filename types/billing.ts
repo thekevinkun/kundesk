@@ -43,7 +43,7 @@ export const PLAN_LIMITS: Record<PlanName, PlanLimits> = {
     knowledgeEntries: 300,
   },
   pro: {
-    messagesPerMonth: 10000,
+    messagesPerMonth: 5000,
     documents: Infinity,
     embedWidget: true,
     whatsapp: true,

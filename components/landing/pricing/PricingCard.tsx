@@ -88,7 +88,11 @@ const PricingCard = ({
         {formatRupiah(displayPrice)}
       </div>
       <div className="text-[13px] text-(--color-text-500) mb-4">
-        {regularPrice > 0 ? "per bulan" : "selamanya gratis"}
+        {regularPrice === 0
+          ? "selamanya gratis"
+          : isFirstTimeEligible
+            ? `bulan pertama, lalu ${formatRupiah(regularPrice)}/bulan`
+            : "per bulan"}
       </div>
       {isFirstTimeEligible && (
         <div className="mb-3">

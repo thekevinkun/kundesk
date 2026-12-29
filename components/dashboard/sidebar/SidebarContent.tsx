@@ -150,7 +150,7 @@ const SidebarContent = ({
               Upgrade ke Pro
             </div>
             <div className="text-[11.5px] text-white/80 mb-3.5 leading-relaxed">
-              Unlimited dokumen & 10,000 pesan per bulan
+              Unlimited dokumen & 5.000 pesan per bulan
             </div>
             <Link
               href="/dashboard/billing"
