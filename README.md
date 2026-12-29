@@ -83,10 +83,10 @@ This validates the product-market fit signal: Indonesian SMEs recognize the prob
 - **Three ways to teach KUN** — every answer comes from your own content via RAG (Retrieval-Augmented Generation):
   - **Document upload** — PDF, DOCX, TXT or MD (10MB max); the real file size and content are verified before processing
   - **Isi Manual ("Info Bisnis")** — a business profile (about, address, contacts, structured opening hours, payment methods) plus catalog, FAQ, policy, promo and note sections; entries sync to KUN automatically
-  - **Catalog import from text or photo** — paste a WhatsApp price list or photograph a menu; AI reads the items into rows, the owner reviews and edits them before anything is saved, and the photo is never stored
+  - **Catalog import from text or photo** — paste a WhatsApp price list or photograph a menu; AI reads the items into rows, the owner reviews and edits them before anything is saved, and the photo is never stored; monthly import limits depend on the plan
 - **Business-timezone aware** — KUN states the right day, time and open/closed status; the timezone is auto-detected for Indonesian zones and can be changed in Settings
 - **Multiple delivery channels** — shareable public chat link, QR code (print it on your counter or menu), and embeddable web widget
-- **Human handoff** — take over any KUN conversation manually from the dashboard; return to KUN when done; dismiss pending requests with a canned message
+- **Human handoff** — take over any KUN conversation manually from the dashboard; return to KUN when done; dismiss pending requests with a canned message. Switching yourself off, or removing a member, hands their recent chats back to KUN and tells the customer
 - **Live dashboard** — an illustrated live view of the current conversation, a handoff queue, priority actions, and QR/link/embed sharing
 - **Analytics** — 7, 30 or 90 days of history by plan, with question topics, a busiest-hours heatmap, handoff insights and a quota forecast (some cards are paid only)
 - **Team** — email invitations with Kundesk's own template, and a personal "ready for handoff" switch for each member
@@ -113,17 +113,17 @@ This validates the product-market fit signal: Indonesian SMEs recognize the prob
 | UI | React 19, Tailwind CSS v4, shadcn/ui, Framer Motion |
 | Database | Neon (serverless PostgreSQL), Drizzle ORM v0.45, pgvector |
 | Auth & Multi-tenancy | Clerk Organizations |
-| AI | OpenAI `gpt-4o-mini` (chat, plus text and vision extraction for catalog import) + `text-embedding-3-small` (RAG embeddings) |
+| AI | OpenAI `gpt-6-luna` (chat, catalog import from text and photo, OCR for scanned PDFs, analytics topics) + `text-embedding-3-small` (RAG embeddings) |
 | Vector Search | pgvector cosine similarity, HNSW index, scoped per `org_id` |
 | File Storage | Cloudflare R2 (S3-compatible, presigned URLs, 5-min expiry) |
 | Payments | Midtrans — GoPay, OVO, DANA, BCA VA, QRIS, Credit Card |
-| Real-time | Pusher (private dashboard channels) + SSE (customer chat stream) |
+| Real-time | Pusher (private dashboard and customer chat channels) + SSE (AI reply stream) |
 | Caching & Rate Limiting | Upstash Redis — per-purpose rate limiters (chat, upload, auth, widget, knowledge writes, text and photo import) + cache-aside pattern; the chat path fails open if Redis is down |
 | Email | Resend + React Email |
 | Analytics | PostHog (server-side, 7 tracked events) |
 | Error Tracking | Sentry (PII scrubbed before send) |
 | Validation | Zod v4 |
-| Testing | Vitest (1,992 tests in 115 files) + Playwright E2E (30 tests) |
+| Testing | Vitest (2,014 tests in 118 files) + Playwright E2E (30 tests) |
 | CI/CD | GitHub Actions — typecheck → lint → test → build → E2E |
 | Deployment | Vercel (built-in cron, auto-deploy on push) |
 
@@ -140,7 +140,7 @@ Customer asks KUN a question
   → OpenAI text-embedding-3-small (1536 dimensions)
   → pgvector cosine similarity search (WHERE org_id = $orgId LIMIT 5)
   → System prompt built from top 5 chunks + KUN identity rules
-  → OpenAI gpt-4o-mini streams KUN's reply
+  → OpenAI gpt-6-luna streams KUN's reply
   → SSE ReadableStream → token-by-token to browser
 ```
 
@@ -175,7 +175,7 @@ Always-needed profile facts (about, address, contacts, hours, payment methods) g
 Owner pastes text or picks one photo
   → photo: shrunk to a ~1600px JPEG in the browser (EXIF stripped), sent as multipart to a Route Handler
   → server checks the real bytes (size, magic bytes) before any paid call
-  → rate limit → gpt-4o-mini with a strict JSON schema (text or vision)
+  → rate limit and monthly plan cap → gpt-6-luna with a strict JSON schema (text or vision)
   → rows returned for review — nothing is saved yet
   → owner edits, unticks or fixes rows; suspicious or duplicate rows are flagged and start unselected
   → save: server re-validates every row, checks plan slots under a lock, skips duplicate names, then syncs
@@ -193,7 +193,7 @@ Every external paid service has a `mock` mode — OpenAI, R2, Midtrans, Pusher, 
 
 **Next.js 16 Server Actions over tRPC:** Server Actions are simpler for our use case — no API schema duplication, automatic type safety, native to Next.js. tRPC would add a code generation step without much benefit at our scale.
 
-**Pusher for dashboard live updates:** We don't need real-time for customers (they see their own messages instantly via optimistic UI). We *do* need real-time for staff — new conversation counter, live conversation status, human handoff notifications. Pusher is battle-tested and costs nothing at our scale.
+**Pusher for live updates:** KUN's replies stream over SSE, but staff messages and handoff changes happen outside that request. Pusher delivers them to the customer's chat, and keeps the dashboard's conversations, status and notifications current. Pusher is battle-tested and costs nothing at our scale.
 
 **Clerk Organizations for multi-tenancy:** We could use custom JWT + a `tenant_id` header. Clerk gives us instant org switching, invite workflows, RBAC foundation, and free webhooks for org/user sync. Trade-off: tied to Clerk. We chose the convenience.
 
@@ -241,7 +241,7 @@ Manual subscription management via Vercel Cron: daily renewal check → Midtrans
 **Solution:** Established a single invariant: **DB role === Pusher payload role, always, for every message.** Now:
 - Staff replies: `role: "human_agent"` in DB and Pusher
 - Canned KUN messages: `role: "assistant"` in DB and Pusher
-- Customer messages: `role: "user"` in DB and Pusher (no Pusher event needed)
+- Customer messages: `role: "user"` in DB and Pusher
 
 **Learning:** Multi-layer message pipes (DB insert → Pusher event → client handler → UI render) need one consistent "source of truth" for message attributes. Misalignment between layers is easy to miss and breaks silently.
 
@@ -275,7 +275,8 @@ kundesk/
 │   ├── (marketing)/          ← Landing page + legal pages
 │   ├── (auth)/               ← Clerk auth flows
 │   ├── (dashboard)/          ← Protected tenant dashboard
-│   │   ├── page.tsx          ← Overview (stat cards + charts)
+│   │   ├── page.tsx          ← Live overview
+│   │   ├── team/             ← Members and invitations
 │   │   ├── conversations/    ← Live conversation management + human handoff
 │   │   ├── knowledge/        ← Info Bisnis: document upload + Isi Manual (profile, catalog, FAQ, import)
 │   │   ├── chatbot/          ← Chatbot configuration
@@ -283,6 +284,7 @@ kundesk/
 │   │   ├── billing/          ← Subscription + payment history
 │   │   ├── widget/           ← Embed code + QR code generator
 │   │   └── settings/         ← Org settings
+│   ├── accept-invitation/    ← Team invitation landing page
 │   ├── (chat)/
 │   │   └── [orgSlug]/        ← Public chat interface per tenant
 │   └── api/
@@ -360,7 +362,7 @@ kundesk/
 ## Test Coverage
 
 ```
-Vitest unit tests:   1,289 tests in 49 files — all passing
+Vitest unit tests:   2,014 tests in 118 files — all passing
 Playwright E2E tests:   30 tests — all passing
 
 Unit coverage includes every cron job, both webhooks, payment settlement,
@@ -381,7 +383,7 @@ E2E coverage:
 
 ## Running Locally
 
-> All external services have a `mock` mode. You can run the full product with only Clerk, Neon and Upstash credentials.
+> All external services have a `mock` mode. You can run the full product with only Clerk, Neon and Upstash credentials, plus the app settings below.
 
 **1. Clone and install**
 ```bash
@@ -403,6 +405,8 @@ DATABASE_URL=   # Neon connection string
 
 # App
 NEXT_PUBLIC_APP_URL=http://localhost:3000
+LOGO_URL=       # public URL of the logo used in emails
+CRON_SECRET=    # openssl rand -base64 32
 
 # All other services default to mock mode
 KUNDESK_AI_MODE=mock
@@ -464,7 +468,7 @@ Payment methods: GoPay, OVO, DANA, BCA Virtual Account, QRIS, Credit Card — al
 
 Built by **Kevin Mahendra** — self-taught full stack developer based in Samarinda, East Kalimantan, Indonesia.
 
-This is a product under the **Kun Borneo** brand, alongside [Kun Bookshop](https://github.com/thekevinkun) — a full-stack bookshop with AI chatbot, OpenAI tool calling, SSE streaming, and Stripe checkout.
+This is a product under the **Kun Borneo**.
 
 ---
 
