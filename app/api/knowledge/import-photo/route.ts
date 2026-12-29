@@ -10,6 +10,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { requireOrgAdmin } from "@/lib/auth";
 import { checkKnowledgeImportPhotoLimit } from "@/lib/redis";
+import { takeMonthlyImport } from "@/lib/redis/import-allowance";
 import {
   ImageTooDenseError,
   extractCatalogRowsFromImage,
@@ -130,6 +131,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (!limit.success) {
       return fail("Terlalu banyak impor foto. Coba lagi nanti.", 429);
     }
+
+    // After the burst limiter, so a blocked burst never uses up the month
+    const allowed = await takeMonthlyImport(
+      orgId,
+      "photo",
+      PLAN_LIMITS[plan].photoImportsPerMonth,
+    );
+    if (!allowed)
+      return fail(
+        "Jatah impor foto bulan ini sudah habis. Kamu masih bisa menambah entri secara manual.",
+        429,
+      );
 
     // ── The paid call. request.signal cancels it if the owner closes the dialog ──
     let extracted;

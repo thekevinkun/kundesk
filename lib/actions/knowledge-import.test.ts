@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   revalidatePath: vi.fn(),
   captureException: vi.fn(),
   checkImportLimit: vi.fn(),
+  takeMonthlyImport: vi.fn(),
   checkWriteLimit: vi.fn(),
   transaction: vi.fn(),
   getOrgPlan: vi.fn(),
@@ -32,6 +33,9 @@ vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@sentry/nextjs", () => ({ captureException: mocks.captureException }));
 vi.mock("@/lib/auth", () => ({ requireOrgAdmin: mocks.requireOrgAdmin }));
 vi.mock("@/lib/db", () => ({ db: { transaction: mocks.transaction } }));
+vi.mock("@/lib/redis/import-allowance", () => ({
+  takeMonthlyImport: mocks.takeMonthlyImport,
+}));
 vi.mock("@/lib/redis", () => ({
   checkKnowledgeImportLimit: mocks.checkImportLimit,
   checkKnowledgeWriteLimit: mocks.checkWriteLimit,
@@ -65,6 +69,7 @@ beforeEach(() => {
   mocks.state.syncedInsideTx = false;
 
   mocks.requireOrgAdmin.mockResolvedValue({ userId: "u1", orgId: "org_1" });
+  mocks.takeMonthlyImport.mockResolvedValue(true);
   mocks.checkImportLimit.mockResolvedValue({
     success: true,
     remaining: 19,
@@ -613,5 +618,24 @@ describe("importCatalogRows", () => {
       );
       expect(mocks.syncEntries).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("monthly text allowance", () => {
+  it("refuses without calling the model once the month is used up", async () => {
+    mocks.takeMonthlyImport.mockResolvedValue(false);
+    mocks.extractRows.mockClear();
+
+    const result = await extractCatalogFromText({
+      sectionId: 1,
+      text: "Ayam bakar 25000",
+    });
+
+    expect(result).toEqual({
+      success: false,
+      error:
+        "Jatah impor teks bulan ini sudah habis. Kamu masih bisa menambah entri secara manual.",
+    });
+    expect(mocks.extractRows).not.toHaveBeenCalled();
   });
 });

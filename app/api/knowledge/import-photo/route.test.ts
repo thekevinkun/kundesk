@@ -8,6 +8,7 @@ import { NextRequest } from "next/server";
 const m = vi.hoisted(() => ({
   requireOrgAdmin: vi.fn(),
   checkKnowledgeImportPhotoLimit: vi.fn(),
+  takeMonthlyImport: vi.fn(),
   extractCatalogRowsFromImage: vi.fn(),
   getOrgPlan: vi.fn(),
   getOrgKnowledgeEntryCount: vi.fn(),
@@ -18,6 +19,9 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/auth", () => ({ requireOrgAdmin: m.requireOrgAdmin }));
+vi.mock("@/lib/redis/import-allowance", () => ({
+  takeMonthlyImport: m.takeMonthlyImport,
+}));
 vi.mock("@/lib/redis", () => ({
   checkKnowledgeImportPhotoLimit: m.checkKnowledgeImportPhotoLimit,
 }));
@@ -142,6 +146,7 @@ beforeEach(() => {
   m.getSectionKind.mockResolvedValue("catalog");
   m.getOrgPlan.mockResolvedValue("free");
   m.getOrgKnowledgeEntryCount.mockResolvedValue(USED_SLOTS);
+  m.takeMonthlyImport.mockResolvedValue(true);
   m.checkKnowledgeImportPhotoLimit.mockResolvedValue({
     success: true,
     remaining: 9,
@@ -449,5 +454,27 @@ describe("POST /api/knowledge/import-photo — failures", () => {
     expect(JSON.stringify(body)).not.toContain("secret");
     expect(m.captureException).toHaveBeenCalledTimes(1);
     expectNoSpend();
+  });
+});
+
+describe("monthly photo allowance", () => {
+  it("answers 429 and never calls the model once the month is used up", async () => {
+    m.requireOrgAdmin.mockResolvedValue({ orgId: "org_1" });
+    m.getSectionKind.mockResolvedValue("catalog");
+    m.getOrgPlan.mockResolvedValue("free");
+    m.getOrgKnowledgeEntryCount.mockResolvedValue(0);
+    m.checkKnowledgeImportPhotoLimit.mockResolvedValue({ success: true });
+    m.takeMonthlyImport.mockResolvedValue(false);
+    m.extractCatalogRowsFromImage.mockClear();
+
+    const response = await POST(buildRequest());
+
+    expect(response.status).toBe(429);
+    expect(m.takeMonthlyImport).toHaveBeenCalledWith(
+      "org_1",
+      "photo",
+      PLAN_LIMITS.free.photoImportsPerMonth,
+    );
+    expect(m.extractCatalogRowsFromImage).not.toHaveBeenCalled();
   });
 });

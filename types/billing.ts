@@ -20,6 +20,8 @@ export interface PlanLimits {
   // Longest Analytics window in days; message-based cards cannot exceed the 90-day retention
   analyticsWindowDays: number;
   knowledgeEntries: number;
+  photoImportsPerMonth: number; // paid photo reads per calendar month
+  textImportsPerMonth: number; // paid text reads per calendar month
 }
 
 // Plan limits lookup — single source of truth
@@ -32,6 +34,8 @@ export const PLAN_LIMITS: Record<PlanName, PlanLimits> = {
     analytics: false,
     analyticsWindowDays: 7,
     knowledgeEntries: 50,
+    photoImportsPerMonth: 10,
+    textImportsPerMonth: 20,
   },
   starter: {
     messagesPerMonth: 1000,
@@ -41,6 +45,8 @@ export const PLAN_LIMITS: Record<PlanName, PlanLimits> = {
     analytics: true,
     analyticsWindowDays: 30,
     knowledgeEntries: 300,
+    photoImportsPerMonth: 50,
+    textImportsPerMonth: 100,
   },
   pro: {
     messagesPerMonth: 5000,
@@ -50,6 +56,8 @@ export const PLAN_LIMITS: Record<PlanName, PlanLimits> = {
     analytics: true,
     analyticsWindowDays: 90,
     knowledgeEntries: 1000,
+    photoImportsPerMonth: 150,
+    textImportsPerMonth: 300,
   },
 };
 

@@ -13,6 +13,7 @@ import {
   checkKnowledgeImportLimit,
   checkKnowledgeWriteLimit,
 } from "@/lib/redis";
+import { takeMonthlyImport } from "@/lib/redis/import-allowance";
 import { extractCatalogRows } from "@/lib/ai/extract";
 import { syncEntries } from "@/lib/knowledge/sync";
 import {
@@ -118,6 +119,20 @@ export async function extractCatalogFromText(
       return {
         success: false,
         error: "Terlalu banyak impor. Coba lagi dalam beberapa saat.",
+      };
+    }
+
+    // After the burst limiter, so a blocked burst never uses up the month
+    const allowed = await takeMonthlyImport(
+      orgId,
+      "text",
+      PLAN_LIMITS[plan].textImportsPerMonth,
+    );
+    if (!allowed) {
+      return {
+        success: false,
+        error:
+          "Jatah impor teks bulan ini sudah habis. Kamu masih bisa menambah entri secara manual.",
       };
     }
 
