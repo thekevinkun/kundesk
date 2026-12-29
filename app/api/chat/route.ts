@@ -1,3 +1,4 @@
+import { AI_MODEL } from "@/lib/constants/ai-models";
 import { NextRequest, after } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { eq, and, desc, sql, inArray } from "drizzle-orm";
@@ -82,7 +83,11 @@ function createOpenAIStream(
   encoder: TextEncoder,
   conversationId: number,
   channelToken: string,
-  onComplete: (fullResponse: string, responseTimeMs?: number) => Promise<void>,
+  onComplete: (
+    fullResponse: string,
+    responseTimeMs?: number,
+    tokensUsed?: number,
+  ) => Promise<void>,
 ): ReadableStream {
   return new ReadableStream({
     async start(controller) {
@@ -99,19 +104,26 @@ function createOpenAIStream(
       ];
 
       let fullResponse = "";
+      let tokensUsed = 0;
       // Record start time — used to calculate how long OpenAI took to respond
       const startTime = Date.now();
 
       try {
         const stream = await openai.chat.completions.create({
-          model: "gpt-4o-mini",
+          model: AI_MODEL,
+          // No hidden reasoning: it is billed as output and eats the token cap
+          reasoning_effort: "none",
           messages: apiMessages,
           stream: true,
-          max_tokens: 600,
+          // Adds a final chunk that carries the token counts
+          stream_options: { include_usage: true },
+          max_completion_tokens: 600,
           temperature: 0.3,
         });
 
         for await (const chunk of stream) {
+          // Only the final chunk has usage, and its choices array is empty
+          if (chunk.usage) tokensUsed = chunk.usage.total_tokens;
           const token = chunk.choices[0]?.delta?.content ?? "";
           if (token) {
             fullResponse += token;
@@ -121,7 +133,7 @@ function createOpenAIStream(
           }
         }
 
-        await onComplete(fullResponse, Date.now() - startTime);
+        await onComplete(fullResponse, Date.now() - startTime, tokensUsed);
         controller.enqueue(
           encoder.encode(
             `data: ${JSON.stringify({ done: true, conversationId, channelToken })}\n\n`,
@@ -144,7 +156,7 @@ function createOpenAIStream(
           err instanceof APIConnectionTimeoutError;
 
         const errorMessage = isOpenAIError
-          ? "Mohon maaf, KUN sedang tidak dapat dihubungi. Silakan coba beberapa saat lagi. 🙏"
+          ? "Mohon maaf, Kak. KUN sedang tidak dapat dihubungi. Silakan coba beberapa saat lagi 🙏"
           : "Terjadi gangguan saat memproses pesanmu. Silakan coba lagi.";
 
         controller.enqueue(
@@ -872,6 +884,7 @@ export async function POST(request: NextRequest) {
   const handleStreamComplete = async (
     assistantResponse: string,
     responseTimeMs?: number,
+    tokensUsed?: number,
   ) => {
     if (completionStarted) return;
     completionStarted = true;
@@ -900,6 +913,7 @@ export async function POST(request: NextRequest) {
             role: "assistant",
             content: assistantResponse,
             responseTimeMs: responseTimeMs ?? null,
+            tokensUsed: tokensUsed ?? 0,
           });
         }
 

@@ -1050,6 +1050,7 @@ describe("POST /api/chat — handoff request and human mode", () => {
         role: "assistant",
         content: ADMIN_UNAVAILABLE_REPLY,
         responseTimeMs: null,
+        tokensUsed: 0,
       });
       expect(m.updateSet).toHaveBeenCalledWith(orgs, INCREMENT_SET);
       expect(updatesOf(orgs)).toHaveLength(1);

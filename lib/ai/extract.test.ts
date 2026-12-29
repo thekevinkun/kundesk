@@ -168,14 +168,14 @@ describe("extractCatalogRows", () => {
       );
     });
 
-    it("asks gpt-4o-mini at temperature 0 for a strict JSON schema answer", async () => {
+    it("asks gpt-6-luna at temperature 0 for a strict JSON schema answer", async () => {
       mockEnv.aiMode = "openai";
       stubOpenAI([]);
 
       await extractCatalogRows("Nasi Goreng 25k");
 
       const body = sentBody();
-      expect(body.model).toBe("gpt-4o-mini");
+      expect(body.model).toBe("gpt-6-luna");
       expect(body.temperature).toBe(0);
       expect(body.response_format.type).toBe("json_schema");
       expect(body.response_format.json_schema.strict).toBe(true);

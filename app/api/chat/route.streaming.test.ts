@@ -198,7 +198,7 @@ const OK_QUOTA = [{ messagesUsed: 10, messagesLimit: 100 }];
 const EXISTING_AI = { id: 7, channelToken: "tok-7", handoffStatus: "ai" };
 
 const FRIENDLY_ERROR =
-  "Mohon maaf, KUN sedang tidak dapat dihubungi. Silakan coba beberapa saat lagi. 🙏";
+  "Mohon maaf, Kak. KUN sedang tidak dapat dihubungi. Silakan coba beberapa saat lagi 🙏";
 const GENERIC_ERROR =
   "Terjadi gangguan saat memproses pesanmu. Silakan coba lagi.";
 
@@ -488,12 +488,32 @@ describe("POST /api/chat — streaming and completion", () => {
       expect(m.openaiCtor).toHaveBeenCalledWith({ apiKey: "sk-test" });
       expect(m.openaiCreate).toHaveBeenCalledWith(
         expect.objectContaining({
-          model: "gpt-4o-mini",
+          model: "gpt-6-luna",
+          reasoning_effort: "none",
           stream: true,
-          max_tokens: 600,
+          stream_options: { include_usage: true },
+          max_completion_tokens: 600,
           temperature: 0.3,
         }),
       );
+    });
+  });
+
+  describe("token usage", () => {
+    it("saves the total from the final chunk on KUN's reply", async () => {
+      m.openaiCreate.mockResolvedValue(
+        rawStream([
+          tokenChunk("Halo kak"),
+          // The usage chunk has no choices
+          { choices: [], usage: { total_tokens: 1234 } },
+        ]),
+      );
+
+      await sendAndSettle();
+
+      expect(savedWithRole("assistant")).toEqual([
+        expect.objectContaining({ content: "Halo kak", tokensUsed: 1234 }),
+      ]);
     });
   });
 
@@ -566,6 +586,7 @@ describe("POST /api/chat — streaming and completion", () => {
           role: "assistant",
           content: "Halo kak",
           responseTimeMs: 1500,
+          tokensUsed: 0,
         },
       ]);
       expect(m.txUpdateSet).toHaveBeenCalledWith(orgs, INCREMENT_SET);
@@ -983,6 +1004,7 @@ describe("POST /api/chat — streaming and completion", () => {
           role: "assistant",
           content: expect.stringContaining("Mock response"),
           responseTimeMs: null,
+          tokensUsed: 0,
         },
       ]);
       expect(counterUpdates()).toHaveLength(1);

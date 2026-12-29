@@ -8,7 +8,7 @@ import { ADMIN_UNAVAILABLE_REPLY } from "./handoff-messages";
 describe("ADMIN_UNAVAILABLE_REPLY", () => {
   it("is the exact sentence customers see", () => {
     expect(ADMIN_UNAVAILABLE_REPLY).toBe(
-      "Mohon maaf, admin tidak bisa membalas pesanmu sekarang. Tetap bicara sama KUN ya, aku siap membantu! 😊",
+      "Mohon maaf, Kak. Admin belum bisa membalas pesan Kakak sekarang. Tetap bicara sama KUN ya, KUN siap membantu! 😊",
     );
   });
 

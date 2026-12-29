@@ -3,6 +3,7 @@
 // Nothing is saved here: the owner reviews the rows first, and the save action re-validates them.
 // The input text is UNTRUSTED data: it is fenced inside tags and the model is told never to obey it.
 
+import { AI_MODEL } from "@/lib/constants/ai-models";
 import { z } from "zod/v4";
 import { env } from "@/lib/env";
 import { toSingleLine } from "@/helpers/knowledge-schemas";
@@ -202,7 +203,9 @@ export async function extractCatalogRows(
     },
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     body: JSON.stringify({
-      model: "gpt-4o-mini",
+      model: AI_MODEL,
+      // No hidden reasoning: it is billed as output and eats the token cap
+      reasoning_effort: "none",
       temperature: 0, // extraction, not creativity
       max_completion_tokens: 3000,
       response_format: RESPONSE_FORMAT,

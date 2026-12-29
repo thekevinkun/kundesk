@@ -4,6 +4,7 @@
 // called only when the questions themselves change. Falls back to a plain list when no
 // grouping is available, and says so (TopicsResult.source) instead of faking one.
 
+import { AI_MODEL } from "@/lib/constants/ai-models";
 import OpenAI from "openai";
 import * as Sentry from "@sentry/nextjs";
 import { env } from "@/lib/env";
@@ -75,8 +76,10 @@ async function askModel(ordered: QuestionRow[]): Promise<IndexGroup[]> {
 
   const response = await openai.chat.completions.create(
     {
-      model: "gpt-4o-mini",
-      max_tokens: 650,
+      model: AI_MODEL,
+      // No hidden reasoning: it is billed as output and eats the token cap
+      reasoning_effort: "none",
+      max_completion_tokens: 650,
       // Low temperature: consistent, factual grouping
       temperature: 0.2,
       response_format: {

@@ -4,6 +4,7 @@
 // The image is UNTRUSTED data: text printed inside it is read, never obeyed.
 // The image is never stored and never logged — it exists only in this function's memory.
 
+import { AI_MODEL } from "@/lib/constants/ai-models";
 import { env } from "@/lib/env";
 import {
   ITEM_RULES,
@@ -87,7 +88,9 @@ export async function extractCatalogRowsFromImage(
     },
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     body: JSON.stringify({
-      model: "gpt-4o-mini",
+      model: AI_MODEL,
+      // No hidden reasoning: it is billed as output and eats the token cap
+      reasoning_effort: "none",
       temperature: 0, // extraction, not creativity
       max_completion_tokens: PHOTO_MAX_OUTPUT_TOKENS,
       response_format: RESPONSE_FORMAT,

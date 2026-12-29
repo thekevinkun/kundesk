@@ -2,6 +2,7 @@
 // parse → chunk → embed → bulk insert into pgvector → update status → Pusher event
 // Called by the client immediately after the presigned URL PUT completes
 
+import { AI_MODEL } from "@/lib/constants/ai-models";
 import { type NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { and, eq } from "drizzle-orm";
@@ -636,7 +637,9 @@ async function ocrPdfPageWithOpenAI(
     },
     signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
     body: JSON.stringify({
-      model: "gpt-4o-mini",
+      model: AI_MODEL,
+      // No hidden reasoning: it is billed as output and eats the token cap
+      reasoning_effort: "none",
       messages: [
         {
           role: "system",

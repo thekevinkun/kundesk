@@ -201,7 +201,7 @@ if (payload.role === "human_agent") {
   1. "Staff kami sudah siap membantu kamu! 😊 Silakan lanjutkan pesanmu."
   2. "Ada yang bisa dibantu kak?"
 - **Return** — "KUN kembali menangani percakapan ini. Ada yang bisa aku bantu? 😊"
-- **Dismiss** — already existed: "Mohon maaf, admin tidak bisa membalas pesanmu sekarang..."
+- **Dismiss** — already existed: "Mohon maaf, Kak. Admin belum bisa membalas pesan Kakak sekarang..."
 
 All canned messages: inserted as `role: "assistant"` in DB (KUN identity preserved, renders as KUN bubble on history reload), sent via Pusher as `role: "human_agent"` (triggers `addHumanAgentMessage` in live session).
 

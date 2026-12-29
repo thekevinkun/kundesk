@@ -152,7 +152,7 @@ describe("extractCatalogRowsFromImage — the request", () => {
     await extractCatalogRowsFromImage(IMAGE);
 
     const { body } = sentCall();
-    expect(body.model).toBe("gpt-4o-mini");
+    expect(body.model).toBe("gpt-6-luna");
     expect(body.temperature).toBe(0);
     expect(body.max_completion_tokens).toBe(7000);
     expect(body.response_format.json_schema.strict).toBe(true);
