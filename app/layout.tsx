@@ -29,6 +29,10 @@ const instrumentSerif = Instrument_Serif({
   display: "swap",
 });
 
+// Social cards cut long text at about 125 characters
+const socialDescription =
+  "KUN, AI customer service yang menjawab pelanggan bisnis kamu 24/7 dalam Bahasa Indonesia.";
+
 export const metadata: Metadata = {
   title: {
     default: "Kundesk - AI Customer Service untuk Bisnis Indonesia",
@@ -72,11 +76,10 @@ export const metadata: Metadata = {
     locale: "id_ID",
     siteName: "Kundesk",
     title: "Kundesk - AI Customer Service untuk Bisnis Indonesia",
-    description:
-      "Kenalkan KUN, AI customer service yang menjawab pelanggan bisnis kamu 24/7 dalam Bahasa Indonesia. Upload dokumen, foto daftar harga, atau isi lewat formulir.",
+    description: socialDescription,
     images: [
       {
-        url: "/images/og-image.png",
+        url: "/images/og-image.jpg",
         width: 1200,
         height: 630,
         alt: "Kundesk - AI Customer Service untuk Bisnis Indonesia",
@@ -88,9 +91,8 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Kundesk - AI Customer Service untuk Bisnis Indonesia",
-    description:
-      "Kenalkan KUN, AI customer service yang menjawab pelanggan bisnis kamu 24/7 dalam Bahasa Indonesia. Upload dokumen, foto daftar harga, atau isi lewat formulir.",
-    images: ["/images/og-image.png"],
+    description: socialDescription,
+    images: ["/images/og-image.jpg"],
     creator: "@kunborneo",
   },
 

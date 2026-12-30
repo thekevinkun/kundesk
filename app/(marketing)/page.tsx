@@ -10,17 +10,7 @@ export const metadata: Metadata = {
   },
   description:
     "Kenalkan KUN, AI customer service yang menjawab pelanggan bisnis kamu 24/7 dalam Bahasa Indonesia. Upload dokumen, foto daftar harga, atau isi lewat formulir.",
-  openGraph: {
-    title: "Kundesk - AI Customer Service untuk Bisnis Indonesia",
-    description:
-      "Kenalkan KUN, AI customer service yang menjawab pelanggan bisnis kamu 24/7 dalam Bahasa Indonesia. Upload dokumen, foto daftar harga, atau isi lewat formulir.",
-    type: "website",
-  },
-  twitter: {
-    title: "Kundesk - AI Customer Service untuk Bisnis Indonesia",
-    description:
-      "Kenalkan KUN, AI customer service yang menjawab pelanggan bisnis kamu 24/7 dalam Bahasa Indonesia. Upload dokumen, foto daftar harga, atau isi lewat formulir.",
-  },
+  // No openGraph or twitter here: defining either replaces the whole object from app/layout.tsx
 };
 
 export default async function MarketingPage() {
