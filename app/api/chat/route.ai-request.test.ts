@@ -25,6 +25,7 @@ const m = vi.hoisted(() => ({
   transaction: vi.fn(),
   chatLimit: vi.fn(),
   orgLimit: vi.fn(),
+  dayLimit: vi.fn(),
   cachedOrg: vi.fn(),
   cachedChatbot: vi.fn(),
   cachedProfile: vi.fn(),
@@ -90,6 +91,7 @@ vi.mock("@/lib/db/queries/knowledge", () => ({
 vi.mock("@/lib/redis", () => ({
   checkChatRateLimit: m.chatLimit,
   checkOrgMessageLimit: m.orgLimit,
+  checkChatDailyLimit: m.dayLimit,
   getCachedOrg: m.cachedOrg,
   getCachedChatbot: m.cachedChatbot,
   getCachedProfile: m.cachedProfile,
@@ -322,6 +324,7 @@ describe("POST /api/chat — building the AI request", () => {
     // Happy defaults: allowed, org and chatbot found, nothing detected
     m.chatLimit.mockResolvedValue(ALLOWED);
     m.orgLimit.mockResolvedValue(ALLOWED);
+    m.dayLimit.mockResolvedValue(ALLOWED);
     m.cachedOrg.mockResolvedValue(ORG);
     m.cachedChatbot.mockResolvedValue(CHATBOT);
     m.detectInjection.mockReturnValue(false);

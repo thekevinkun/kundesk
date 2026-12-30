@@ -57,6 +57,32 @@ export async function checkChatRateLimit(ip: string): Promise<RateLimitResult> {
   };
 }
 
+// chatDailyLimit — 50 messages/day per visitor IP per org
+// The per-minute limits stop floods; this stops one visitor from using up a shop's monthly quota.
+// Generous on purpose: several customers can share one IP (shop Wi-Fi, mobile carriers)
+export const CHAT_DAILY_LIMIT = 50;
+
+export async function checkChatDailyLimit(
+  ip: string,
+  orgId: string,
+): Promise<RateLimitResult> {
+  const redis = await getRedis();
+  const { Ratelimit } = await import("@upstash/ratelimit");
+
+  const limiter = new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(CHAT_DAILY_LIMIT, "1 d"),
+    prefix: "kundesk:rl:chat:day",
+  });
+
+  const result = await limiter.limit(`${orgId}:${ip}`);
+  return {
+    success: result.success,
+    remaining: result.remaining,
+    reset: result.reset,
+  };
+}
+
 // orgMessageLimit — 60 req/min per org — prevents single org from monopolizing
 export async function checkOrgMessageLimit(
   orgId: string,

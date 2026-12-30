@@ -60,8 +60,12 @@ export function useChatStream(orgSlug: string) {
           }
 
           if (response.status === 429) {
+            const body = err as { error?: string; limit?: string };
             setErrorWithType(
-              "Terlalu banyak pesan. Tunggu sebentar dan coba lagi.",
+              // The daily limit has its own wording: waiting a moment will not help
+              body.limit === "daily" && body.error
+                ? body.error
+                : "Terlalu banyak pesan. Tunggu sebentar dan coba lagi.",
               "rate_limit",
             );
             return;

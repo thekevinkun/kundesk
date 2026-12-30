@@ -29,6 +29,7 @@ const m = vi.hoisted(() => ({
   transaction: vi.fn(),
   chatLimit: vi.fn(),
   orgLimit: vi.fn(),
+  dayLimit: vi.fn(),
   cachedOrg: vi.fn(),
   cachedChatbot: vi.fn(),
   cachedProfile: vi.fn(),
@@ -92,6 +93,7 @@ vi.mock("@/lib/db/queries/knowledge", () => ({
 vi.mock("@/lib/redis", () => ({
   checkChatRateLimit: m.chatLimit,
   checkOrgMessageLimit: m.orgLimit,
+  checkChatDailyLimit: m.dayLimit,
   getCachedOrg: m.cachedOrg,
   getCachedChatbot: m.cachedChatbot,
   getCachedProfile: m.cachedProfile,
@@ -431,6 +433,7 @@ describe("POST /api/chat — streaming and completion", () => {
     // Happy defaults: allowed, org and chatbot found, nothing detected
     m.chatLimit.mockResolvedValue(ALLOWED);
     m.orgLimit.mockResolvedValue(ALLOWED);
+    m.dayLimit.mockResolvedValue(ALLOWED);
     m.cachedOrg.mockResolvedValue(ORG);
     m.cachedChatbot.mockResolvedValue(CHATBOT);
     m.detectInjection.mockReturnValue(false);
@@ -909,10 +912,8 @@ describe("POST /api/chat — streaming and completion", () => {
   });
 
   describe("the client disconnects", () => {
-    // Flipped from CHARACTERIZATION (decision C): a client that goes away mid-stream makes the
-    // next enqueue throw, which lands in the error path. The turn never completed, so it leaves
-    // no trace: nothing is saved or counted.
-    it("mid-stream: nothing is saved or counted, because the turn never completed", async () => {
+    // The model call is already paid for, so leaving early must not make the turn free
+    it("mid-stream: the whole reply is still saved and counted", async () => {
       const { gate, release } = makeGate();
       m.openaiCreate.mockResolvedValue(gatedStream("Halo", " kak", gate));
 
@@ -926,9 +927,11 @@ describe("POST /api/chat — streaming and completion", () => {
       await flush();
       await flush();
 
-      expect(m.transaction).not.toHaveBeenCalled();
-      expect(savedMessages()).toHaveLength(0);
-      expect(counterUpdates()).toHaveLength(0);
+      expect(savedWithRole("user")).toHaveLength(1);
+      expect(savedWithRole("assistant")).toEqual([
+        expect.objectContaining({ content: "Halo kak" }),
+      ]);
+      expect(counterUpdates()).toHaveLength(1);
     });
 
     // Regression: if the client goes away WHILE the save is running, the done event cannot be

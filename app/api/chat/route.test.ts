@@ -31,6 +31,7 @@ const m = vi.hoisted(() => ({
   transaction: vi.fn(),
   chatLimit: vi.fn(),
   orgLimit: vi.fn(),
+  dayLimit: vi.fn(),
   cachedOrg: vi.fn(),
   cachedChatbot: vi.fn(),
   cachedProfile: vi.fn(),
@@ -88,6 +89,7 @@ vi.mock("@/lib/db/queries/knowledge", () => ({
 vi.mock("@/lib/redis", () => ({
   checkChatRateLimit: m.chatLimit,
   checkOrgMessageLimit: m.orgLimit,
+  checkChatDailyLimit: m.dayLimit,
   getCachedOrg: m.cachedOrg,
   getCachedChatbot: m.cachedChatbot,
   getCachedProfile: m.cachedProfile,
@@ -251,6 +253,7 @@ describe("POST /api/chat — front door and quota gate", () => {
     // Happy defaults: allowed, org and chatbot found, nothing detected
     m.chatLimit.mockResolvedValue(ALLOWED);
     m.orgLimit.mockResolvedValue(ALLOWED);
+    m.dayLimit.mockResolvedValue(ALLOWED);
     m.cachedOrg.mockResolvedValue(ORG);
     m.cachedChatbot.mockResolvedValue(CHATBOT);
     m.detectInjection.mockReturnValue(false);
@@ -695,7 +698,28 @@ describe("POST /api/chat — front door and quota gate", () => {
     });
   });
 
-  // The route wraps both limiters in failOpenRateLimit (lib/redis/fail-open.ts, tested on its own)
+  describe("daily limit per visitor and org", () => {
+    it("is checked with the visitor's IP and the org", async () => {
+      queueLookups([], OK_QUOTA);
+
+      await POST(chatReq());
+
+      expect(m.dayLimit).toHaveBeenCalledWith(expect.any(String), "org_a");
+    });
+
+    it("answers 429 marked as daily, before the org limit and before any write", async () => {
+      m.dayLimit.mockResolvedValueOnce(BLOCKED);
+
+      const res = await POST(chatReq());
+
+      expect(res.status).toBe(429);
+      expect(await res.json()).toMatchObject({ limit: "daily" });
+      expect(m.orgLimit).not.toHaveBeenCalled();
+      expect(m.conversationValues).not.toHaveBeenCalled();
+    });
+  });
+
+  // The route wraps the limiters in failOpenRateLimit (lib/redis/fail-open.ts, tested on its own)
   describe("Redis outage — rate limiters fail open", () => {
     // The breaker is module state, and the clock is frozen in these tests — reset it every time
     beforeEach(() => {

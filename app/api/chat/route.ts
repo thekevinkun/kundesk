@@ -21,6 +21,7 @@ import {
 } from "@/lib/db/schema";
 import {
   checkChatRateLimit,
+  checkChatDailyLimit,
   checkOrgMessageLimit,
   getCachedOrg,
   getCachedChatbot,
@@ -88,9 +89,41 @@ function createOpenAIStream(
     responseTimeMs?: number,
     tokensUsed?: number,
   ) => Promise<void>,
+  keepAlive: (...sends: Promise<unknown>[]) => void,
 ): ReadableStream {
+  // A customer who leaves mid-reply must not stop the turn: the model call is already paid for,
+  // so the reply is still read to the end, saved and counted
+  let clientGone = false;
+
   return new ReadableStream({
+    cancel() {
+      clientGone = true;
+    },
     async start(controller) {
+      // Keeps the serverless function alive if the client disconnects before the save is done
+      let finish: () => void = () => {};
+      keepAlive(new Promise<void>((resolve) => (finish = resolve)));
+
+      // Writing to a stream the client left throws — ignore it instead of failing the turn
+      const send = (payload: object) => {
+        if (clientGone) return;
+        try {
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify(payload)}\n\n`),
+          );
+        } catch {
+          clientGone = true;
+        }
+      };
+      const close = () => {
+        if (clientGone) return;
+        try {
+          controller.close();
+        } catch {
+          clientGone = true;
+        }
+      };
+
       const OpenAI = (await import("openai")).default;
       const openai = new OpenAI({ apiKey: env.openaiApiKey! });
 
@@ -127,26 +160,19 @@ function createOpenAIStream(
           const token = chunk.choices[0]?.delta?.content ?? "";
           if (token) {
             fullResponse += token;
-            controller.enqueue(
-              encoder.encode(`data: ${JSON.stringify({ token })}\n\n`),
-            );
+            send({ token });
           }
         }
 
         await onComplete(fullResponse, Date.now() - startTime, tokensUsed);
-        controller.enqueue(
-          encoder.encode(
-            `data: ${JSON.stringify({ done: true, conversationId, channelToken })}\n\n`,
-          ),
-        );
-        controller.close();
+        send({ done: true, conversationId, channelToken });
+        close();
       } catch (err) {
         // A failed turn leaves NO trace: nothing is saved, counted or announced.
         // The customer saw an error bubble and will retry. Saving only their half of the
         // exchange would charge quota for a reply that never came and make Total Pesan drift
         // away from Kuota Pesan (both count role = 'user' rows).
-        // If the save already ran before this error (e.g. the client disconnected right after it),
-        // there is nothing to undo — onComplete is one-shot.
+        // A customer disconnecting is NOT a failure and never lands here.
 
         // Use OpenAI SDK error classes — more reliable than string matching
         const { APIConnectionError, APIConnectionTimeoutError } =
@@ -159,13 +185,11 @@ function createOpenAIStream(
           ? "Mohon maaf, Kak. KUN sedang tidak dapat dihubungi. Silakan coba beberapa saat lagi 🙏"
           : "Terjadi gangguan saat memproses pesanmu. Silakan coba lagi.";
 
-        controller.enqueue(
-          encoder.encode(
-            `data: ${JSON.stringify({ error: errorMessage })}\n\n`,
-          ),
-        );
-        controller.close();
+        send({ error: errorMessage });
+        close();
         console.error("[chat/stream] OpenAI stream error:", err);
+      } finally {
+        finish();
       }
     },
   });
@@ -389,7 +413,25 @@ export async function POST(request: NextRequest) {
     return errorResponse("Not found", 404);
   }
 
-  // ── 5. Org rate limit ──
+  // ── 5a. Daily limit per visitor and org ──
+  // Runs before the org limit so a blocked visitor takes none of the org's per-minute slots.
+  // Covers every path below, including handoff and staff chats, which skip the quota check
+  const dayLimit = await failOpenRateLimit("chat-day-limit", () =>
+    checkChatDailyLimit(ip, org.id),
+  );
+  if (!dayLimit.success) {
+    return new Response(
+      JSON.stringify({
+        error:
+          "Batas pesan harian sudah tercapai, Kak. Silakan coba lagi nanti atau hubungi bisnis ini langsung 🙏",
+        // Tells the chat page not to say "wait a moment"
+        limit: "daily",
+      }),
+      { status: 429, headers: { "Content-Type": "application/json" } },
+    );
+  }
+
+  // ── 5b. Org rate limit ──
   const orgLimit = await failOpenRateLimit("chat-org-limit", () =>
     checkOrgMessageLimit(org.id),
   );
@@ -1013,6 +1055,7 @@ export async function POST(request: NextRequest) {
           conversationId,
           channelToken,
           handleStreamComplete,
+          keepAlive,
         );
 
   if (env.aiMode === "mock") {
