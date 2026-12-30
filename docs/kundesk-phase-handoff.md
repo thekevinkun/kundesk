@@ -1,14 +1,15 @@
 # Kundesk — Phase Handoff Document
 
 > **Document Type:** Living document. Replace entirely after each phase completes. **ONE document only: never create a supplement file again (Kevin's decision, Phase 20 Session 5).** Always read `kundesk-project-bible.md` first.
-> **Last Updated:** December 28, 2026 (Phase 21 Session 4 close).
-> **How this version was made:** the Phase 21 Session 3 handoff was copied by script, corrected in place where Session 4 changed a fact, then rules 564–575 were added. Every rule number is kept. The June supplement stays historical, and its Pusher ordering table is superseded by rules 502–505.
+> **Last Updated:** December 30, 2026 (Phase 21 Session 5 close).
+> **How this version was made:** the Phase 21 Session 4 handoff was copied by script, corrected in place where Session 5 changed a fact, then rules 576–589 were added. Every rule number is kept. The June supplement stays historical, and its Pusher ordering table is superseded by rules 502–505.
 
 ---
 
 ## Current State (read this first)
 
-- **Phase 21 Session 4: switching off, or removing a member, now returns their running chats to KUN (rules 564–575).** All four PRs merged, all tests good. No mandated next task.
+- **Phase 21 Session 5: moved to `gpt-6-luna`, Pro lowered to 5.000 messages, monthly import caps, README and rights notice, LinkedIn launch post published (rules 576–589).** All merged and pushed. No mandated next task; suggested order in rule 589.
+- **Phase 21 Session 4: switching off, or removing a member, returns running chats to KUN (rules 564–575).**
 - **Clerk is on PRODUCTION (Phase 21 Session 2, rules 542–556).** Warung Paco and Kedai Bu Sari were moved to new org and user IDs. The development webhook is disabled (rule 557).
 - **Phase 21 Session 3:** a real Midtrans payment worked on the new notification URL (rule 558), and local cache keys are now separate from production (rule 559).
 - **The domain is live (Phase 21 Session 1, rules 526–536).** `kundesk.kunborneo.com` is the real address, `kundesk.vercel.app` redirects to it, emails send from `noreply@kunborneo.com` to real recipients, `kundesk@kunborneo.com` is forwarded to Kevin.
@@ -117,7 +118,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 
 1. Read the Project Bible completely before this document.
 2. This document is the current build state and what to do next.
-3. Never guess missing information. Ask Kevin to paste files or confirm. Claude has NO access to the repo; Claude gives exact edits, Kevin applies, commits and pushes.
+3. Never guess missing information. **Session 5:** the repo is public, so Claude can clone `github.com/thekevinkun/kundesk`, read it, edit a scratch copy and run typecheck, lint and tests. Claude cannot push; Kevin applies, commits and pushes (rule 587).
 4. Do not write code until the current state is confirmed.
 5. Rewrite this document only when Kevin says so, and as ONE file (no supplements).
 6. The Project Bible stays untouched. One-off factual corrections happened only at Kevin's explicit request (rules 152, 349). The Bible is now stale on storage and on the dashboard overview, see "Awaiting Kevin".
@@ -419,7 +420,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 288. Catalog import: paste text into an "Impor dari teks" dialog from a catalog section row (admin only), review rows, save as normal entries. Nothing from the source is kept. v1 prices: fixed / range / contact; a line with several prices comes back with no price. Photo path now lives in the same dialog.
 289. Two actions in `lib/actions/knowledge-import.ts`: `extractCatalogFromText` (all rejections run before the limiter and OpenAI; saves nothing) and `importCatalogRows` (re-validates, one transaction under the org lock, drops duplicate titles, whole batch rejected if over plan slots, syncs only the new entries after the transaction).
 290. `syncEntries(orgId, sectionId, entryIds)` rebuilds only the given entries plus the section summary.
-291. `lib/ai/extract.ts`: mock-mode line parser; real mode uses `gpt-4o-mini`, temperature 0, strict JSON schema, text fenced as data, Zod re-validation, 45s timeout.
+291. `lib/ai/extract.ts`: mock-mode line parser; real mode uses `gpt-4o-mini`, temperature 0, strict JSON schema, text fenced as data, Zod re-validation, 45s timeout. **Session 5:** the model is now `gpt-6-luna` (rule 576).
 292. Import security: `detectImportInjection` only FLAGS (flagged rows start unselected); `toSingleLine` flattens newlines in titles (charCode loop, not regex); client never trusted; raw input never logged.
 293. Text import limiter: 20/hour + 60/day per org.
 294. Constants: 25 rows per save, 30 lines per read, 200 rows and 10,000 chars per import, 300-char descriptions.
@@ -438,7 +439,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 307. Body size is enforced by `readBodyWithLimit` counting streamed bytes; `Content-Length` is only a fast path (CodeRabbit finding; its "require Content-Length" option was declined).
 308. Server accepts JPEG only from real bytes (magic bytes), max 3MB.
 309. Browser compression (`helpers/image-compress.ts`): JPEG/PNG/WebP in, ≤25MB, long side 1600px, white fill, quality 0.8→0.6→0.4, EXIF stripped.
-310. `lib/ai/extract-image.ts`: `gpt-4o-mini`, 120-row cap, 7000 tokens, 90s timeout; a cut-off answer throws `ImageTooDenseError` (422); text and photo share `ITEM_RULES`, schema and `normalizeRows`.
+310. `lib/ai/extract-image.ts`: `gpt-4o-mini`, 120-row cap, 7000 tokens, 90s timeout; a cut-off answer throws `ImageTooDenseError` (422); text and photo share `ITEM_RULES`, schema and `normalizeRows`. **Session 5:** now `gpt-6-luna` (rule 576).
 311. Photo limiter: 10/hour + 30/day per org; estimated cost under one US cent per photo (community estimate).
 312. Client side: photo runner and upload helper return the same `ExtractionOutcome`; indeterminate progress bar.
 313. Live verification: a real 17-item portrait PNG menu read correctly on production; duplicates detected; a no-items photo handled. Not measured: 100+ item photo, 25-row save, iPhone HEIC.
@@ -483,7 +484,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 346. Fake social proof removed (testimonials not rendered but the component kept; trust strip is business types; the hero count card is static and `getActiveOrgCount` is now unused).
 347. Kevin's working rules: FIND/REPLACE blocks one file at a time; a question ends the message; one concern per PR; docs-only may go direct to master; accept his declines.
 348. Session 2 closed.
-349. **Plan prices:** Starter Rp 79.000 (first-time 49.000), Pro Rp 149.000 (first-time 99.000). `PLAN_PRICE` / `PLAN_FIRST_TIME_PRICE` in `types/billing.ts` are the only source. A checkout opened before a price change still settles (the webhook compares the stored amount). Open: push QRIS as the default method.
+349. **Plan prices:** Starter Rp 79.000 (first-time 49.000), Pro Rp 149.000 (first-time 99.000). `PLAN_PRICE` / `PLAN_FIRST_TIME_PRICE` in `types/billing.ts` are the only source. A checkout opened before a price change still settles (the webhook compares the stored amount). Open: push QRIS as the default method. **Session 5:** Pro is 5.000 messages per month, prices unchanged (rule 579).
 
 **Session 3 — Dashboard Live Overview (350–356)**
 350. `/dashboard` is a real operations view: three desktop rails (queue + compact activity summary; "Ruang Percakapan Live"; Knowledge KUN / quota / health / priorities). Sidebar and Topbar unchanged. Data is server-loaded (`getLiveOverviewSnapshot`, `getRecentActiveConversations`, `getLiveConversationPreview`, `getDashboardCharts`, `getRecentKnowledgeItems`), all org-scoped. The live workspace became an illustrated scene in Session 6 (rules 384–404) and every card was made interactive in Session 7 (rules 405–448; card map at the top of this file).
@@ -658,7 +659,7 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 464. **Handoff trend copy.** The trend's sub-line "Dihitung per hari percakapan dimulai" is deliberate and must stay while the query buckets by `conversations.created_at`.
 
 **Topics (465–468)**
-465. **Topics pipeline.** `lib/ai/cluster.ts` `clusterTopQuestions(orgId, rows)` returns `TopicsResult { clusters, source }` with `source` "ai" | "fallback" | "mock". The model only ASSIGNS numbered questions to topics (strict JSON schema, `gpt-4o-mini`, temperature 0.2, 15s timeout, `maxRetries: 0`); counts and up to 3 examples are computed in code (`helpers/topic-clusters.ts`: `canonicalOrder`, `fingerprintQuestions` (sha-256 of the sorted questions, counts excluded), `parseModelGroups` (1-based) / `parseStoredGroups` (0-based), `buildClusters`, `buildPlainClusters`). Anything the model leaves out, or topics beyond 8, fold into "Lainnya", so row counts always add up to the questions analyzed. Input is the top 20 questions of the window (the query returns up to 50 exact-text groups). Questions are sent JSON-quoted and numbered; the prompt says they are data; labels are cleaned (control characters, 40 characters). Cache: `CacheKeys.analyticsTopics(orgId, fingerprint)` stores LABELS AND POSITIONS ONLY (never customer text), 24h TTL; counts are recomputed from fresh rows every render. Failure: Sentry (`area: analytics-topics`), a 2-minute failure marker (`CacheKeys.analyticsTopicsFailed(orgId)`) so a down model does not stall every render, and a plain most-asked list that no longer carries the "Grouped by KUN" badge. Mock mode never calls the model or Redis. `cacheGetOrMiss` and `cacheSetOrSkip` are now exported from `lib/redis`. `QuestionCluster` moved to `types/analytics.ts` (`lib/ai/cluster.ts` re-exports it).
+465. **Topics pipeline.** `lib/ai/cluster.ts` `clusterTopQuestions(orgId, rows)` returns `TopicsResult { clusters, source }` with `source` "ai" | "fallback" | "mock". The model only ASSIGNS numbered questions to topics (strict JSON schema, `gpt-4o-mini`, temperature 0.2, 15s timeout, `maxRetries: 0`); counts and up to 3 examples are computed in code (`helpers/topic-clusters.ts`: `canonicalOrder`, `fingerprintQuestions` (sha-256 of the sorted questions, counts excluded), `parseModelGroups` (1-based) / `parseStoredGroups` (0-based), `buildClusters`, `buildPlainClusters`). Anything the model leaves out, or topics beyond 8, fold into "Lainnya", so row counts always add up to the questions analyzed. Input is the top 20 questions of the window (the query returns up to 50 exact-text groups). Questions are sent JSON-quoted and numbered; the prompt says they are data; labels are cleaned (control characters, 40 characters). Cache: `CacheKeys.analyticsTopics(orgId, fingerprint)` stores LABELS AND POSITIONS ONLY (never customer text), 24h TTL; counts are recomputed from fresh rows every render. Failure: Sentry (`area: analytics-topics`), a 2-minute failure marker (`CacheKeys.analyticsTopicsFailed(orgId)`) so a down model does not stall every render, and a plain most-asked list that no longer carries the "Grouped by KUN" badge. Mock mode never calls the model or Redis. `cacheGetOrMiss` and `cacheSetOrSkip` are now exported from `lib/redis`. `QuestionCluster` moved to `types/analytics.ts` (`lib/ai/cluster.ts` re-exports it). **Session 5:** now `gpt-6-luna` (rule 576).
 466. **Streaming.** `TopicsSection.tsx` (a server component) fetches and groups, then renders `TopQuestionsCard`; `page.tsx` wraps it in `<Suspense key={range} fallback={<TopQuestionsCardSkeleton />}>` so the model call never holds up the page and a range change shows the skeleton instead of stale topics. A throw inside the section is reported to Sentry and rendered as the card's own `failed` state (a streamed throw would otherwise take the whole route to the error screen). A locked plan renders the static preview directly, no query. `AnalyticsPage` receives the card as `topicsSlot: ReactNode`.
 467. **Topics card.** Full-width rows with a bar scaled to the top topic, the share of covered messages ("<1%" instead of a misleading 0%), the count pill and a chevron when examples exist (rows without examples are plain divs, not buttons); examples start with a curly quote; summary line "Mencakup N pesan dari pertanyaan yang paling sering ditanyakan · N hari terakhir"; when not grouped the subtitle changes and a note says grouping is unavailable. A cache miss still waits up to the 15s timeout inside the streamed section.
 468. **Barrel rule (learned the hard way).** `components/dashboard/analytics/index.ts` must NEVER export a server component. A barrel is one module: importing one name from it loads every file, and in a client component that puts them all in the browser bundle. `AnalyticsPage` (client) imported from the barrel, which exported `TopicsSection`, which imports the analytics queries, which import `lib/db` and `lib/env.ts`, which throws `Missing required environment variable: DATABASE_URL` in the browser. It first showed on `/` because the landing page imported the dashboard barrel. Fixes: `TopicsSection` removed from the barrel (and `HandoffQuestionsSection` was never added); page.tsx imports both directly from their files; `OverviewPreviewQueue.tsx` imports `QueueAvatar` from its own file (no landing or marketing file imports the dashboard barrel any more, checked with grep). The optional `server-only` package would turn this into a build error but is not installed (Open Items).
@@ -834,6 +835,25 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 
 ---
 
+## Rules 576–589 — Phase 21, Session 5: new model, plan costs, launch (NEW)
+
+576. **Model.** OpenAI lists `gpt-4o-mini` for shutdown on January 14, 2027, replaced by `gpt-6-luna`. Chat, text import, photo import, Analytics topics and the scanned-PDF OCR fallback in `documents/process` now use `AI_MODEL` from `lib/constants/ai-models.ts`. Embeddings are unchanged.
+577. **Call settings.** Every call sends `reasoning_effort: "none"` (hidden reasoning is billed as output and counts against the cap) and `max_completion_tokens` instead of `max_tokens`. Chat stays at 600 and temperature 0.3.
+578. **Token counts.** `messages.tokens_used` had never been written. The chat stream now asks for `stream_options: { include_usage: true }`; the last chunk has an empty `choices` array and carries `usage`. KUN's reply saves the total. Input/output split is only on OpenAI's usage page. Replies saved earlier, and canned replies, stay 0.
+579. **Pro quota.** 10.000 → 5.000 messages (`PLAN_LIMITS`, both plan lists, sidebar card, README). Prices and first-time discount unchanged. An existing Pro org keeps its stored `messages_limit` until its next successful payment. The SQL to list Pro orgs was given; its result was not reported.
+580. **First-payment wording.** Cards say "bulan pertama, lalu Rp …/bulan"; with a promo code the billing card says "pembayaran ini, lalu …". Renewals already charged the full price. `orgs.has_used_first_purchase` tracks the discount.
+581. **Unit economics (estimate, Rp16.000 per USD).** Luna was priced at $0.10 input and $0.50 output per million tokens (third-party source; check OpenAI's page). A 4.000-in / 300-out reply is about Rp8,8. Profit = price − payment fee − AI cost − share of fixed costs. Real averages are not measured yet.
+582. **Monthly import caps.** Photo 10 / 50 / 150 and text 20 / 100 / 300 (Free / Starter / Pro), `photoImportsPerMonth` and `textImportsPerMonth` in `PLAN_LIMITS`. `lib/redis/import-allowance.ts` counts per org, kind and UTC month (`kundesk:rl:import-month:…`), after the hourly and daily limiters. A failed OpenAI read still counts. Each text batch counts as one. The plan cards do not state these numbers. Scanned-PDF OCR has no such cap.
+583. **Fallback wording (Kevin, in the model PR).** `ADMIN_UNAVAILABLE_REPLY` is now "Mohon maaf, Kak. Admin belum bisa membalas…" (rules 92, 483).
+584. **Repo.** README updated (model, 2.014 tests in 118 files, caps, setup variables). `.env.example` has the Upstash lines, `S3_ENDPOINT` and `AWS_REGION=auto`. **No MIT license:** Kevin does not want others to copy, run or sell the code. The README says "All rights reserved", there is no LICENSE file, and the repo stays public for recruiters. Revisit if Kundesk earns steady money.
+585. **Launch.** The LinkedIn post and its follow-up comment are done. Kevin also updated the demo video.
+586. **Verification.** Kevin fully tested the Luna deploy and confirmed the other PRs. Last run: 118 files, 2014 tests passing.
+587. **How this session worked.** Claude cloned the repo, applied edits, ran the checks and handed over patch files (`git apply`), then branch, checks, manual check, commit, PR title and description. Kevin merged each.
+588. **Claude mistakes.** First price answer missed that the discount is once per new business.
+589. **Suggested next, not yet decided by Kevin:** test signup as a new user on production; watch Sentry, Vercel logs and OpenAI usage, with a budget alert; move to Vercel Pro (Hobby is for non-commercial use and real payments are live).
+
+---
+
 ## Recurring Themes (1–124 carried forward, 125–136 added later)
 
 1. Manual Neon changes need `schema.ts` and `migrations/` kept in sync, and merge order matters.
@@ -983,6 +1003,10 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 145. "Expired" on screen is not a status in the database: a bulk action must filter by age itself.
 146. A side effect that must be retried runs before the idempotency claim, and must be safe to repeat.
 
+147. A vendor can retire a model with a fixed date; check deprecations before pricing or planning around it.
+148. A column in the schema is not data; grep for the writer before querying it.
+149. A limit that protects cost must cover every paid call, not only the one customers see.
+
 ---
 
 ## Open Items
@@ -1029,6 +1053,11 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 34. **Removing the last available member does not return pending or ownerless chats** (rule 571).
 35. **No SQL-level proof of the 24-hour filter** (rule 565); it was checked by hand through the dialog count.
 
+36. **Vercel Hobby is non-commercial and Kundesk takes real payments** (rule 589).
+37. **Measure real cost** from `tokens_used` and OpenAI's usage page, then recheck the Pro quota (rule 581).
+38. **Scanned-PDF OCR has no monthly cost cap** (rule 582); capping it means counting pages.
+39. **A monthly import allowance is used up even when the read fails** (rule 582).
+
 **Lower**
 1. Midtrans follow-ups: persist `transaction_id`, `last_checked_at` for the reconcile cron, confirm settlement through Get Status inside the webhook.
 2. Sentry blind-spot audit across all catch blocks.
@@ -1052,6 +1081,8 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 ---
 
 ## Awaiting Kevin
+
+- Replace the Project copies of this handoff and `README.md`; the Project Bible still names `gpt-4o-mini` and needs your OK to change.
 
 - **Replace the Project copy of `midtrans-smoke-test.md`** with `docs/midtrans-smoke-test.md` from the repo: the Project copy still signs requests with the Server Key (rule 372 changed that to `MIDTRANS_SIGNATURE_KEY`).
 
@@ -1149,3 +1180,8 @@ Where the "ready for handoff" switch lives and everything that reads it. Read th
 - **178. Only chats with a message in the last 24 hours are returned.** ✅ (rule 565)
 - **179. A removed member's own chats return to KUN.** ✅ (rule 571)
 - **180. Phase 21 Session 4 is CLOSED.** No mandated first task.
+- **181. All model calls use `gpt-6-luna` with reasoning off.** ✅ (rules 576–578)
+- **182. Pro is 5.000 messages; prices and discount stay.** ✅ (rules 579–580)
+- **183. Monthly caps on catalog imports.** ✅ (rule 582)
+- **184. No open-source license; public repo, all rights reserved.** ✅ (rule 584)
+- **185. Phase 21 Session 5 is CLOSED.** No mandated first task.
