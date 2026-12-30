@@ -474,4 +474,6 @@ This is a product under the **Kun Borneo**.
 
 ## License
 
-MIT
+© 2026 Kevin Mahendra. All rights reserved.
+
+This code is public for portfolio review. No permission is given to copy, run, modify, distribute or sell it, beyond what GitHub's Terms of Service allow (viewing and forking on GitHub).
